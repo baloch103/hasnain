@@ -1,207 +1,774 @@
 <!DOCTYPE html>
-<html lang="sd" dir="rtl">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hasnain Communication (Authorized Ufone & Telenor Franchise)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap');
-        body {
-            font-family: 'Noto Naskh Arabic', sans-serif;
-        }
-        .ufone-orange { background-color: #F37023; }
-        .text-ufone { color: #F37023; }
-        .border-ufone { border-color: #F37023; }
-        .telenor-blue { background-image: linear-gradient(to right, #00A9E0, #004C97); }
-        .bg-telenor { background-color: #00A9E0; }
-        .text-telenor { color: #004C97; }
-        .border-telenor { border-color: #00A9E0; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Retailer Data Entry Portal</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --warning: #d97706;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    background: #cbd5e1;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 25px rgba(0,0,0,0.15);
+  }
+  .header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    padding: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .sync-badge {
+    font-size: 11px;
+    background: rgba(255,255,255,0.2);
+    padding: 4px 8px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #4ade80;
+  }
+  .dot.offline { background: #fbbf24; }
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.13);
+    padding: 6px;
+    border-radius: 8px;
+  }
+  .stat-val { font-size: 16px; font-weight: 700; }
+  .stat-lbl { font-size: 10px; opacity: 0.9; text-transform: uppercase; }
+
+  .toolbar {
+    padding: 12px 14px 6px;
+    background: var(--bg);
+    position: sticky;
+    top: 102px;
+    z-index: 15;
+  }
+  .row-2 {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: white;
+    color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .list-container {
+    padding: 8px 14px 80px;
+    flex: 1;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 13px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    cursor: pointer;
+    transition: transform 0.1s;
+    border-left: 4px solid var(--warning);
+  }
+  .card.completed {
+    border-left-color: var(--success);
+  }
+  .card:active { transform: scale(0.99); }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .sr-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--primary);
+    background: #ccfbf1;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .status-tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .status-pending { background: #fef3c7; color: #b45309; }
+  .status-done { background: #dcfce7; color: #15803d; }
+  .retailer-num {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+  .meta-row {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .filled-preview {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
+    color: #334155;
+    line-height: 1.45;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    gap: 8px;
+    z-index: 20;
+  }
+  .btn {
+    flex: 1;
+    padding: 11px;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-secondary { background: #e2e8f0; color: var(--text); }
+  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    display: none;
+    justify-content: center;
+    align-items: flex-end;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-radius: 18px 18px 0 0;
+    padding: 18px;
+    max-height: 92vh;
+    overflow-y: auto;
+    animation: slideUp 0.2s ease-out;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { margin: 0; font-size: 17px; }
+  .close-btn {
+    background: #f1f5f9;
+    border: none;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .form-group { margin-bottom: 12px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .readonly-box {
+    background: #f8fafc;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .info-banner {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 100;
+    display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+</style>
 </head>
-<body class="bg-gray-50 text-gray-800">
+<body>
 
-    <!-- Header -->
-    <header class="bg-white shadow-md sticky top-0 z-50">
-        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center space-x-2 space-x-reverse">
-                <div class="ufone-orange text-white text-lg font-bold px-2 py-1 rounded">Ufone</div>
-                <div class="bg-blue-600 text-white text-lg font-bold px-2 py-1 rounded">Telenor</div>
-                <div>
-                    <h1 class="font-bold text-sm sm:text-lg leading-none">Hasnain Communication</h1>
-                    <span class="text-[10px] sm:text-xs text-gray-500">Authorized Franchise</span>
-                </div>
-            </div>
-            
-            <div id="status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-green-100 text-green-800 flex items-center gap-1.5 whitespace-nowrap">
-                <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                کليل آهي
-            </div>
-        </div>
-    </header>
+<div class="toast" id="toast">Saved!</div>
 
-    <!-- Hero Section -->
-    <section class="telenor-blue text-white py-10 px-4 text-center">
-        <h2 class="text-2xl sm:text-3xl font-bold mb-2">يوفون ۽ ٽيلي نار جي بااخيار فرنچائز</h2>
-        <p class="text-sm sm:text-lg opacity-95 max-w-2xl mx-auto mb-6">نئين سم، بائيو ميٽرڪ تصديق، ايزي پئسا، ايم اين پي (MNP) ۽ سڀئي سروسز هاڻي هڪ ئي هنڌ تي موجود آهن.</p>
-        <div class="flex justify-center gap-3 flex-wrap">
-            <a href="https://wa.me/923363152236" target="_blank" class="bg-white text-gray-900 font-bold px-5 py-2.5 rounded-lg shadow hover:bg-gray-100 flex items-center gap-2 text-sm">
-                <i class="fab fa-whatsapp text-green-600 text-lg"></i> WhatsApp رابطو
-            </a>
-            <a href="tel:+923363152236" class="bg-black bg-opacity-20 border border-white text-white font-bold px-5 py-2.5 rounded-lg hover:bg-opacity-30 flex items-center gap-2 text-sm">
-                <i class="fas fa-phone"></i> ڪال ڪريو
-            </a>
-        </div>
-    </section>
+<div class="app-shell">
+  <div class="header">
+    <div class="header-top">
+      <h1>📋 Retailer Data Entry</h1>
+      <div class="sync-badge" onclick="openSetupModal()" style="cursor:pointer;">
+        <span class="dot" id="syncDot"></span>
+        <span id="syncText">Local Mode (Setup Live)</span>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-val" id="statTotal">137</div>
+        <div class="stat-lbl">Total</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statDone">0</div>
+        <div class="stat-lbl">Completed</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statPending">137</div>
+        <div class="stat-lbl">Pending</div>
+      </div>
+    </div>
+  </div>
 
-    <!-- Main Container -->
-    <div class="container mx-auto px-3 sm:px-4 py-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        <!-- Left & Center Columns -->
-        <div class="md:col-span-2 space-y-6">
-            
-            <!-- Services Section -->
-            <section class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="text-lg font-bold mb-4 border-b pb-2 border-ufone">يوفون ۽ ٽيلي نار جون بنيادي سروسز</h3>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center">
-                    <div class="p-3 border rounded-lg hover:border-ufone transition">
-                        <i class="fas fa-sim-card text-2xl text-ufone mb-1.5"></i>
-                        <h4 class="font-bold text-sm">نئين سم / مٽائڻ</h4>
-                    </div>
-                    <div class="p-3 border rounded-lg hover:border-ufone transition">
-                        <i class="fas fa-fingerprint text-2xl text-ufone mb-1.5"></i>
-                        <h4 class="font-bold text-sm">بائيو ميٽرڪ تصديق</h4>
-                    </div>
-                    <div class="p-3 border rounded-lg hover:border-ufone transition">
-                        <i class="fas fa-exchange-alt text-2xl text-ufone mb-1.5"></i>
-                        <h4 class="font-bold text-sm">MNP (نيٽورڪ تبديلي)</h4>
-                    </div>
-                    <div class="p-3 border rounded-lg hover:border-ufone transition">
-                        <i class="fas fa-wallet text-2xl text-blue-600 mb-1.5"></i>
-                        <h4 class="font-bold text-sm">Easypaisa / Upay</h4>
-                    </div>
-                    <div class="p-3 border rounded-lg hover:border-ufone transition">
-                        <i class="fas fa-mobile-alt text-2xl text-ufone mb-1.5"></i>
-                        <h4 class="font-bold text-sm">4G ڊوائيسز</h4>
-                    </div>
-                    <div class="p-3 border rounded-lg hover:border-ufone transition">
-                        <i class="fas fa-user-shield text-2xl text-blue-600 mb-1.5"></i>
-                        <h4 class="font-bold text-sm">آنرشپ تبديلي</h4>
-                    </div>
-                </div>
-            </section>
+  <div class="toolbar">
+    <div class="row-2">
+      <input type="text" id="searchInput" placeholder="🔍 Search Retailer, BVS, Name, CNIC..." oninput="renderList()">
+      <select id="workerSelect" style="max-width: 145px;" onchange="changeWorker()">
+        <option value="All">👥 All (1-137)</option>
+        <option value="W1">Worker 1 (1-28)</option>
+        <option value="W2">Worker 2 (29-56)</option>
+        <option value="W3">Worker 3 (57-84)</option>
+        <option value="W4">Worker 4 (85-111)</option>
+        <option value="W5">Worker 5 (112-137)</option>
+      </select>
+    </div>
+    <div class="filter-pills">
+      <button class="pill active" onclick="setStatusFilter('all', this)">All Records</button>
+      <button class="pill" onclick="setStatusFilter('pending', this)">⏳ Pending</button>
+      <button class="pill" onclick="setStatusFilter('done', this)">✅ Completed</button>
+    </div>
+  </div>
 
-            <!-- Booking Form Section -->
-            <section class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="text-lg font-bold mb-4 border-b pb-2 border-ufone">سروس يا وقت (Appointment) جو فارم</h3>
-                <form id="bookingForm" class="space-y-3.5">
-                    <div>
-                        <label class="block mb-1 text-xs sm:text-sm font-semibold">توهان جو نالو</label>
-                        <input type="text" id="name" required class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-ufone" placeholder="مثال: علي محمد">
-                    </div>
-                    <div>
-                        <label class="block mb-1 text-xs sm:text-sm font-semibold">موبائل نمبر</label>
-                        <input type="tel" id="phone" required class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-ufone" placeholder="03001234567">
-                    </div>
-                    <div>
-                        <label class="block mb-1 text-xs sm:text-sm font-semibold">گهربل سروس</label>
-                        <select id="service" class="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:border-ufone">
-                            <option>يوفون - نئين سم يا مٽائڻ</option>
-                            <option>ٽيلي نار - نئين سم يا مٽائڻ</option>
-                            <option>بائيو ميٽرڪ تصديق (Biometric)</option>
-                            <option>MNP (ٻئي نيٽورڪ کان تبديلي)</option>
-                            <option>ايزي پئسا / يوپे سروسز</option>
-                            <option>مالڪي تبديل ڪرڻ (Ownership Transfer)</option>
-                            <option>ٻي معلومات / شڪايت</option>
-                        </select>
-                    </div>
-                    <button type="button" onclick="sendToWhatsApp()" class="w-full ufone-orange text-white font-bold py-3 rounded-lg hover:opacity-90 shadow text-sm">
-                        WhatsApp ذريعي درخواست موڪليو
-                    </button>
-                </form>
-            </section>
+  <div class="list-container" id="listContainer"></div>
 
-            <!-- Checklist Section -->
-            <section class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="text-lg font-bold mb-3 border-b pb-2 border-ufone">ضروري دستاويز (Checklist)</h3>
-                <ul class="space-y-2 text-xs sm:text-sm">
-                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-500"></i> اصل ۽ صحيح قومي سڃاڻپ ڪارڊ (CNIC)</li>
-                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-500"></i> سم مٽائڻ يا مالڪي تبديلي لاءِ مالڪ جو موجود هجڻ لازمي آهي</li>
-                    <li class="flex items-center gap-2"><i class="fas fa-check text-green-500"></i> پرڏيهي شهرين لاءِ اصل پاسپورٽ ۽ ويزا</li>
-                </ul>
-            </section>
-        </div>
+  <div class="bottom-bar">
+    <button class="btn btn-outline" onclick="openSetupModal()">⚙️ Live Sync</button>
+    <button class="btn btn-secondary" onclick="syncNow()">🔄 Refresh</button>
+    <button class="btn btn-primary" onclick="exportCSV()">📥 Export Excel</button>
+  </div>
+</div>
 
-        <!-- Right Column -->
-        <div class="space-y-6">
-            
-            <!-- Timings Section -->
-            <section class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="text-lg font-bold mb-3 border-b pb-2 border-ufone">اوپننگ جا اوقات</h3>
-                <ul class="space-y-2 text-xs sm:text-sm">
-                    <li class="flex justify-between"><span>سومر - خميس:</span> <span>08:00 AM - 09:00 PM</span></li>
-                    <li class="flex justify-between"><span>جمعو:</span> <span>08:00 AM - 01:00 PM (نماز بريڪ)</span></li>
-                    <li class="flex justify-between"><span>ڇنڇر:</span> <span>08:00 AM - 09:00 PM</span></li>
-                    <li class="flex justify-between text-green-600 font-bold"><span>آچر:</span> <span>کليل آهي</span></li>
-                </ul>
-            </section>
-
-            <!-- Location Section -->
-            <section class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-                <h3 class="text-lg font-bold mb-3 border-b pb-2 border-ufone">پتو ۽ لوڪيشن</h3>
-                <p class="text-xs sm:text-sm mb-3"><i class="fas fa-map-marker-alt text-ufone ml-1"></i> مين بازار، بااخيار يوفون ۽ ٽيلي نار فرنچائز</p>
-                <div class="w-full h-48 bg-gray-200 rounded-lg overflow-hidden border">
-                    <iframe 
-                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3534.2!2d69.6!3d28.0!2m3!1f0!1f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3938031ae01d23cf%3A0xa137bbf25c8ad0e4!2sUfone%20Franchise%20Hasnain%20Communication!5e0!3m2!1sdc!2spk!4v1700000000000" 
-                        width="100%" 
-                        height="100%" 
-                        style="border:0;" 
-                        allowfullscreen="" 
-                        loading="lazy" 
-                        referrerpolicy="no-referrer-when-downgrade">
-                    </iframe>
-                </div>
-            </section>
-
-            <!-- Disclaimer -->
-            <section class="bg-orange-50 border border-orange-200 p-4 rounded-xl text-xs text-gray-700">
-                <h4 class="font-bold mb-1 text-ufone"><i class="fas fa-info-circle"></i> قانوني وضاحت:</h4>
-                <p>هي سائيٽ **Hasnain Communication** فرنچائز پاران گراهڪن جي سهولت لاءِ تيار ڪئي وئي آهي. سمورا لوگو ۽ برانڊز پنهنجي لاڳاپيل ڪمپنين جي ملڪيت آهن.</p>
-            </section>
-        </div>
-
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Edit Record #1</h2>
+      <button class="close-btn" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <input type="hidden" id="editId">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+      <div>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">SO NUMBER</label>
+        <div class="readonly-box" id="viewSo"></div>
+      </div>
+      <div>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">RETAILER NUMBER</label>
+        <div class="readonly-box" id="viewRetailer"></div>
+      </div>
     </div>
 
-    <!-- Script -->
-    <script>
-        function sendToWhatsApp() {
-            const name = document.getElementById('name').value;
-            const phone = document.getElementById('phone').value;
-            const service = document.getElementById('service').value;
-            
-            if(!name || !phone) {
-                alert('مهرباني ڪري نالو ۽ فون نمبر داخل ڪريو!');
-                return;
-            }
+    <div class="form-group">
+      <label>BVS User ID</label>
+      <input type="text" id="inpBvs" placeholder="e.g. UMFDHK0116">
+    </div>
+    <div class="form-group">
+      <label>TELENOR LOAD (Number)</label>
+      <input type="tel" id="inpTelenor" placeholder="e.g. 0345xxxxxxx">
+    </div>
+    <div class="form-group">
+      <label>NAME (Retailer Full Name)</label>
+      <input type="text" id="inpName" placeholder="Enter Full Name">
+    </div>
+    <div class="form-group">
+      <label>CNIC (13 Digits)</label>
+      <input type="tel" id="inpCnic" maxlength="15" placeholder="45102-xxxxxxx-x">
+    </div>
+    <div class="form-group">
+      <label>ADDRESS (Shop / Village / City)</label>
+      <input type="text" id="inpAddress" placeholder="Enter Complete Address">
+    </div>
+    <div class="form-group">
+      <label>Filled By (Worker Name)</label>
+      <select id="inpFilledBy">
+        <option value="Worker 1">Worker 1</option>
+        <option value="Worker 2">Worker 2</option>
+        <option value="Worker 3">Worker 3</option>
+        <option value="Worker 4">Worker 4</option>
+        <option value="Worker 5">Worker 5</option>
+        <option value="Admin">Admin</option>
+      </select>
+    </div>
 
-            const whatsappNumber = "923363152236"; 
-            const message = `السلام عليڪم، مان سائيٽ ذريعي رابطو ڪري رهيو آهيان.%0A*نالو:* ${name}%0A*فون:* ${phone}%0A*سروس:* ${service}`;
-            
-            window.open(`https://wa.me/${whatsappNumber}?text=${message}`, '_blank');
-        }
-    </script>
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <button class="btn btn-secondary" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRecord()">💾 Save Record</button>
+    </div>
+  </div>
+</div>
 
-    <!-- Footer -->
-    <footer class="bg-gray-900 text-gray-300 py-6 border-t border-gray-800 text-center text-xs mt-8">
-        <div class="container mx-auto px-4 space-y-2">
-            <p class="text-gray-400">
-                &copy; <span id="year">2026</span> Hasnain Communication (Ufone & Telenor Franchise). سڀئي حق محفوظ آهن.
-            </p>
-            <p class="text-gray-500">
-                Developed & Maintained by <span class="text-ufone font-bold">Hasnain Communication</span>
-            </p>
+<div class="modal-backdrop" id="setupModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙️ Live Team Sync (Google Sheets)</h2>
+      <button class="close-btn" onclick="closeModal('setupModal')">&times;</button>
+    </div>
+    <div class="info-banner">
+      <b>GitHub Pages (.github.io)</b> static website hoti hai. 5 workers ka data live aik jagah dekhne ke liye apni <b>Google Sheet Web App URL</b> yahan paste karein.
+    </div>
+    <div class="form-group">
+      <label>Google Apps Script Web App URL</label>
+      <input type="url" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button class="btn btn-primary" onclick="saveScriptUrl()">Connect Live Sync</button>
+      <button class="btn btn-outline" onclick="copyAppsScript()">📋 Copy Script Code</button>
+    </div>
+    <details style="font-size:12px; color:var(--muted);">
+      <summary style="cursor:pointer; font-weight:600; color:var(--text);">Google Sheet Connect Karne Ka Tarika</summary>
+      <ol style="padding-left:18px; line-height:1.5; margin-top:6px;">
+        <li>Google Drive mein aik nayi <b>Google Sheet</b> banayein.</li>
+        <li>Menu mein <b>Extensions &gt; Apps Script</b> kholein.</li>
+        <li>"Copy Script Code" button daba kar code paste karein aur Save karein.</li>
+        <li><b>Deploy &gt; New Deployment &gt; Web App</b> select karein.</li>
+        <li>Execute as: <b>Me</b>, Who has access: <b>Anyone</b> rakh kar Deploy karein.</li>
+        <li>Jo URL mile wo upar box mein paste karke Connect karein!</li>
+      </ol>
+    </details>
+  </div>
+</div>
+
+<script>
+const INITIAL_DATA = [{"id": 1, "so": "923318016726", "retailer": "923327846357", "bvs": "UMFDHK0116", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 2, "so": "923318016726", "retailer": "923300245703", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 3, "so": "923318016726", "retailer": "923327844962", "bvs": "UMFSUK0853", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 4, "so": "923318016726", "retailer": "923322589372", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 5, "so": "923318016726", "retailer": "923341338871", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 6, "so": "923318016726", "retailer": "923310337288", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 7, "so": "923318016726", "retailer": "923323783457", "bvs": "UMFDHK0106", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 8, "so": "923318016726", "retailer": "923312532918", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 9, "so": "923318016726", "retailer": "923341338969", "bvs": "UMFDHK0122", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 10, "so": "923318016726", "retailer": "923368988440", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 11, "so": "923318016726", "retailer": "923358156920", "bvs": "UMFDHK0240", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 12, "so": "923318016726", "retailer": "923367241254", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 13, "so": "923318016726", "retailer": "923341338248", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 14, "so": "923318016726", "retailer": "923328394754", "bvs": "UMFDHK0344", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 15, "so": "923318016726", "retailer": "923341338966", "bvs": "UMFDHK0097", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 16, "so": "923318016726", "retailer": "923354551962", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 17, "so": "923318016726", "retailer": "923322590248", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 18, "so": "923318016726", "retailer": "923322589771", "bvs": "UMFDHK0270", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 19, "so": "923318016726", "retailer": "923362629484", "bvs": "UMFDHK0247", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 20, "so": "923318016726", "retailer": "923318249059", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 21, "so": "923318016726", "retailer": "923327846525", "bvs": "UMFDHK0294", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 22, "so": "923318016726", "retailer": "923304208470", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 23, "so": "923318016726", "retailer": "923303811650", "bvs": "UMFDHK0297", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 24, "so": "923318016726", "retailer": "923313638728", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 25, "so": "923318016726", "retailer": "923312625138", "bvs": "UMFDHK0249", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 26, "so": "923318016726", "retailer": "923312514672", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 27, "so": "923318016726", "retailer": "923312532204", "bvs": "UMFDHK0293", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 28, "so": "923318016726", "retailer": "923311340120", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 29, "so": "923318016726", "retailer": "923342499234", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 30, "so": "923318016726", "retailer": "923357567913", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 31, "so": "923318016726", "retailer": "923342156919", "bvs": "UMFDHK0200", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 32, "so": "923318016726", "retailer": "923313138265", "bvs": "UMFDHK0010", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 33, "so": "923318016726", "retailer": "923313201420", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 34, "so": "923318016726", "retailer": "923351339024", "bvs": "UMFDHK0123", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 35, "so": "923318016726", "retailer": "923363764480", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 36, "so": "923318016726", "retailer": "923337258963", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 37, "so": "923318016726", "retailer": "923303810735", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 38, "so": "923318016726", "retailer": "923328283924", "bvs": "UMFDHK0229", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 39, "so": "923318016726", "retailer": "923313080318", "bvs": "UMFDHK0117", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 40, "so": "923318016726", "retailer": "923337264117", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 41, "so": "923318016726", "retailer": "923363845733", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 42, "so": "923318016726", "retailer": "923322949503", "bvs": "UMFDHK0225", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 43, "so": "923318016726", "retailer": "923302938513", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 44, "so": "923318016726", "retailer": "923318248536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 45, "so": "923318016726", "retailer": "923312532282", "bvs": "UDODHK0138", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 46, "so": "923318016726", "retailer": "923363955126", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 47, "so": "923318016726", "retailer": "923358758061", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 48, "so": "923318016726", "retailer": "923322949335", "bvs": "UMFDHK0182", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 49, "so": "923318016726", "retailer": "923331626145", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 50, "so": "923318016726", "retailer": "923313209154", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 51, "so": "923318016726", "retailer": "923302489067", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 52, "so": "923318016726", "retailer": "923362374914", "bvs": "UMFDHK0041", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 53, "so": "923318016726", "retailer": "923312532960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 54, "so": "923318016726", "retailer": "923310308560", "bvs": "UMFDHK0202", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 55, "so": "923318016726", "retailer": "923322589852", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 56, "so": "923318016726", "retailer": "923322591737", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 57, "so": "923318016726", "retailer": "923337213656", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 58, "so": "923318016726", "retailer": "923361391689", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 59, "so": "923318016726", "retailer": "923363958921", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 60, "so": "923318016726", "retailer": "923361133801", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 61, "so": "923318016726", "retailer": "923362431242", "bvs": "UMFDHK0062", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 62, "so": "923318016726", "retailer": "923313728262", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 63, "so": "923318016726", "retailer": "923331626027", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 64, "so": "923318016726", "retailer": "923302747102", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 65, "so": "923318016726", "retailer": "923313110336", "bvs": "UMFDHK0087", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 66, "so": "923318016726", "retailer": "923313110328", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 67, "so": "923318016726", "retailer": "923327844961", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 68, "so": "923318016726", "retailer": "923312548640", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 69, "so": "923318016726", "retailer": "923337106681", "bvs": "UMFDHK0038", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 70, "so": "923318016726", "retailer": "923353176548", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 71, "so": "923318016726", "retailer": "923362780574", "bvs": "UMFDHK0230", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 72, "so": "923318016726", "retailer": "923350299103", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 73, "so": "923318016726", "retailer": "923337106102", "bvs": "UMFDHK0001", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 74, "so": "923318016726", "retailer": "923323936733", "bvs": "UMFDHK0183", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 75, "so": "923318016726", "retailer": "923363995369", "bvs": "UMFDHK0326", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 76, "so": "923318016726", "retailer": "923311208508", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 77, "so": "923318016726", "retailer": "923336398784", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 78, "so": "923318016726", "retailer": "923323581293", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 79, "so": "923318016726", "retailer": "923313209105", "bvs": "UMFDHK0272", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 80, "so": "923318016726", "retailer": "923337106514", "bvs": "UMFDHK0020", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 81, "so": "923318016726", "retailer": "923362435138", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 82, "so": "923318016726", "retailer": "923323936641", "bvs": "UMFDHK0132", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 83, "so": "923318016726", "retailer": "923337227832", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 84, "so": "923318016726", "retailer": "923302643437", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 85, "so": "923318016726", "retailer": "923303919396", "bvs": "UMFDHK0370", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 86, "so": "923318016726", "retailer": "923327245938", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 87, "so": "923318016726", "retailer": "923366089264", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 88, "so": "923318016726", "retailer": "923313209103", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 89, "so": "923318016726", "retailer": "923318017335", "bvs": "UMFDHK0261", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 90, "so": "923318016726", "retailer": "923323115991", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 91, "so": "923318016726", "retailer": "923313209151", "bvs": "UMFDHK0120", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 92, "so": "923318016726", "retailer": "923361392353", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 93, "so": "923318016726", "retailer": "923304852362", "bvs": "UMFDHK0356", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 94, "so": "923318016726", "retailer": "923363713677", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 95, "so": "923318016726", "retailer": "923302427494", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 96, "so": "923318016726", "retailer": "923333636436", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 97, "so": "923318016726", "retailer": "923318016134", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 98, "so": "923318016726", "retailer": "923304932572", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 99, "so": "923318016726", "retailer": "923309715536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 100, "so": "923318016726", "retailer": "923311340125", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 101, "so": "923318016726", "retailer": "923312548152", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 102, "so": "923318016726", "retailer": "923313209104", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 103, "so": "923318016726", "retailer": "923314839714", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 104, "so": "923318016726", "retailer": "923317899355", "bvs": "UDODHK0119", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 105, "so": "923318016726", "retailer": "923318018482", "bvs": "UMFDHK0268", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 106, "so": "923318016726", "retailer": "923323348386", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 107, "so": "923318016726", "retailer": "923323485865", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 108, "so": "923318016726", "retailer": "923332850362", "bvs": "UDODHK0102", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 109, "so": "923318016726", "retailer": "923339832500", "bvs": "UMFDHK0333", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 110, "so": "923318016726", "retailer": "923344807716", "bvs": "UMFDHK0348", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 111, "so": "923318016726", "retailer": "923347993531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 112, "so": "923318016726", "retailer": "923353730459", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 113, "so": "923318016726", "retailer": "923358156509", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 114, "so": "923318016726", "retailer": "923361133107", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 115, "so": "923318016726", "retailer": "923362042756", "bvs": "UMFDHK0287", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 116, "so": "923318016726", "retailer": "923363257660", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 117, "so": "923318016726", "retailer": "923363629930", "bvs": "UMFDHK0267", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 118, "so": "923318016726", "retailer": "923321840732", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 119, "so": "923318016726", "retailer": "923351689334", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 120, "so": "923318016726", "retailer": "923351689656", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 121, "so": "923318016726", "retailer": "923351689683", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 122, "so": "923318016726", "retailer": "923308591420", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 123, "so": "923318016726", "retailer": "923304852351", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 124, "so": "923318016726", "retailer": "923312521373", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 125, "so": "923318016726", "retailer": "923366724038", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 126, "so": "923318016726", "retailer": "923367724127", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 127, "so": "923318016726", "retailer": "923363629921", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 128, "so": "923318016726", "retailer": "923337210837", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 129, "so": "923318016726", "retailer": "923337274427", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 130, "so": "923318016726", "retailer": "923337943903", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 131, "so": "923318016726", "retailer": "923337943971", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 132, "so": "923318016726", "retailer": "923363603662", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 133, "so": "923318016726", "retailer": "923345331579", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 134, "so": "923318016726", "retailer": "923337221024", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 135, "so": "923318016726", "retailer": "923327467159", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 136, "so": "923318016726", "retailer": "923370475321", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}, {"id": 137, "so": "923318016726", "retailer": "923332694229", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": ""}];
+
+let records = [];
+let statusFilter = 'all';
+const STORAGE_KEY = 'imam_retailer_data_v1';
+const URL_KEY = 'imam_google_script_url';
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2200);
+}
+
+function init() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      records = JSON.parse(saved);
+    } catch(e) {
+      records = JSON.parse(JSON.stringify(INITIAL_DATA));
+    }
+  } else {
+    records = JSON.parse(JSON.stringify(INITIAL_DATA));
+  }
+
+  const url = localStorage.getItem(URL_KEY);
+  if (url) {
+    document.getElementById('scriptUrlInput').value = url;
+    updateSyncBadge(true);
+    syncFromCloud();
+  } else {
+    updateSyncBadge(false);
+  }
+  renderList();
+}
+
+function updateSyncBadge(isLive) {
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  if (isLive) {
+    dot.classList.remove('offline');
+    txt.textContent = 'Live Cloud Connected';
+  } else {
+    dot.classList.add('offline');
+    txt.textContent = 'Local Mode (Setup Live)';
+  }
+}
+
+function isCompleted(r) {
+  return (r.name && r.name.trim() !== '') || (r.cnic && r.cnic.trim() !== '');
+}
+
+function updateStats() {
+  const total = records.length;
+  const done = records.filter(isCompleted).length;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statPending').textContent = total - done;
+}
+
+function setStatusFilter(filter, btn) {
+  statusFilter = filter;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function changeWorker() {
+  const w = document.getElementById('workerSelect').value;
+  if (w !== 'All') {
+    const map = { W1: 'Worker 1', W2: 'Worker 2', W3: 'Worker 3', W4: 'Worker 4', W5: 'Worker 5' };
+    document.getElementById('inpFilledBy').value = map[w];
+  }
+  renderList();
+}
+
+function matchWorkerRange(id, w) {
+  if (w === 'All') return true;
+  if (w === 'W1') return id >= 1 && id <= 28;
+  if (w === 'W2') return id >= 29 && id <= 56;
+  if (w === 'W3') return id >= 57 && id <= 84;
+  if (w === 'W4') return id >= 85 && id <= 111;
+  if (w === 'W5') return id >= 112 && id <= 137;
+  return true;
+}
+
+function renderList() {
+  updateStats();
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const w = document.getElementById('workerSelect').value;
+  const container = document.getElementById('listContainer');
+
+  const filtered = records.filter(r => {
+    if (!matchWorkerRange(r.id, w)) return false;
+    const done = isCompleted(r);
+    if (statusFilter === 'done' && !done) return false;
+    if (statusFilter === 'pending' && done) return false;
+    if (q) {
+      const hay = `${r.id} ${r.retailer} ${r.bvs} ${r.telenor} ${r.name} ${r.cnic} ${r.address}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:40px 20px; color:var(--muted);">No records found matching your filter.</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(r => {
+    const done = isCompleted(r);
+    return `
+      <div class="card ${done ? 'completed' : ''}" onclick="openEdit(${r.id})">
+        <div class="card-top">
+          <span class="sr-badge">#${r.id}</span>
+          <span class="status-tag ${done ? 'status-done' : 'status-pending'}">
+            ${done ? '✅ Completed' : '⏳ Pending'}
+          </span>
         </div>
-    </footer>
+        <div class="retailer-num">📱 ${r.retailer}</div>
+        <div class="meta-row">
+          <span><b>SO:</b> ${r.so}</span>
+          <span><b>BVS:</b> ${r.bvs || '—'}</span>
+        </div>
+        ${done ? `
+          <div class="filled-preview">
+            <div><b>Name:</b> ${r.name || '—'} | <b>CNIC:</b> ${r.cnic || '—'}</div>
+            <div><b>Telenor:</b> ${r.telenor || '—'} | <b>By:</b> ${r.filledBy || 'Team'}</div>
+            <div><b>Address:</b> ${r.address || '—'}</div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function openEdit(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('editId').value = r.id;
+  document.getElementById('modalTitle').textContent = `Edit Record #${r.id}`;
+  document.getElementById('viewSo').textContent = r.so;
+  document.getElementById('viewRetailer').textContent = r.retailer;
+  document.getElementById('inpBvs').value = r.bvs || '';
+  document.getElementById('inpTelenor').value = r.telenor || '';
+  document.getElementById('inpName').value = r.name || '';
+  document.getElementById('inpCnic').value = r.cnic || '';
+  document.getElementById('inpAddress').value = r.address || '';
+  if (r.filledBy) document.getElementById('inpFilledBy').value = r.filledBy;
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+async function saveRecord() {
+  const id = parseInt(document.getElementById('editId').value);
+  const idx = records.findIndex(x => x.id === id);
+  if (idx === -1) return;
+
+  records[idx].bvs = document.getElementById('inpBvs').value.trim();
+  records[idx].telenor = document.getElementById('inpTelenor').value.trim();
+  records[idx].name = document.getElementById('inpName').value.trim();
+  records[idx].cnic = document.getElementById('inpCnic').value.trim();
+  records[idx].address = document.getElementById('inpAddress').value.trim();
+  records[idx].filledBy = document.getElementById('inpFilledBy').value;
+  records[idx].updatedAt = new Date().toLocaleString();
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  closeModal('editModal');
+  renderList();
+  showToast('✅ Saved Locally!');
+
+  const url = localStorage.getItem(URL_KEY);
+  if (url) {
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(records[idx])
+      });
+      showToast('☁️ Synced to Live Sheet!');
+    } catch (e) {
+      showToast('⚠️ Saved locally (Offline)');
+    }
+  }
+}
+
+async function syncFromCloud() {
+  const url = localStorage.getItem(URL_KEY);
+  if (!url) return;
+  try {
+    const res = await fetch(url);
+    const cloudData = await res.json();
+    if (Array.isArray(cloudData)) {
+      cloudData.forEach(item => {
+        const idx = records.findIndex(r => r.id === Number(item.id));
+        if (idx !== -1) {
+          records[idx] = { ...records[idx], ...item, id: Number(item.id) };
+        }
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      renderList();
+      showToast('🔄 Live Data Updated!');
+    }
+  } catch (e) {
+    console.log('Sync fetch note:', e);
+  }
+}
+
+function syncNow() {
+  const url = localStorage.getItem(URL_KEY);
+  if (!url) {
+    openSetupModal();
+    return;
+  }
+  showToast('🔄 Syncing...');
+  syncFromCloud();
+}
+
+function openSetupModal() {
+  document.getElementById('setupModal').classList.add('open');
+}
+
+function saveScriptUrl() {
+  const val = document.getElementById('scriptUrlInput').value.trim();
+  if (!val) {
+    localStorage.removeItem(URL_KEY);
+    updateSyncBadge(false);
+    closeModal('setupModal');
+    showToast('Switched to Local Mode');
+    return;
+  }
+  localStorage.setItem(URL_KEY, val);
+  updateSyncBadge(true);
+  closeModal('setupModal');
+  syncFromCloud();
+}
+
+function copyAppsScript() {
+  const code = `function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = sheet.getDataRange().getValues();
+  var result = [];
+  for (var i = 1; i < data.length; i++) {
+    result.push({
+      id: data[i][0],
+      so: data[i][1],
+      retailer: data[i][2],
+      bvs: data[i][3],
+      telenor: data[i][4],
+      name: data[i][5],
+      cnic: data[i][6],
+      address: data[i][7],
+      filledBy: data[i][8]
+    });
+  }
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['ID', 'SO', 'Retailer', "BVS User I'd", 'TELENOR LOAD', 'NAME', 'CNIC', 'ADRESS', 'Filled By', 'Updated At']);
+  }
+  var item = JSON.parse(e.postData.contents);
+  var data = sheet.getDataRange().getValues();
+  var rowIdx = -1;
+  for (var i = 1; i < data.length; i++) {
+    if (Number(data[i][0]) === Number(item.id)) {
+      rowIdx = i + 1;
+      break;
+    }
+  }
+  var rowValues = [item.id, item.so, item.retailer, item.bvs, item.telenor, item.name, item.cnic, item.address, item.filledBy || '', item.updatedAt || ''];
+  if (rowIdx > 0) {
+    sheet.getRange(rowIdx, 1, 1, rowValues.length).setValues([rowValues]);
+  } else {
+    sheet.appendRow(rowValues);
+  }
+  return ContentService.createTextOutput(JSON.stringify({status: 'ok'})).setMimeType(ContentService.MimeType.JSON);
+}`;
+  navigator.clipboard.writeText(code);
+  showToast('📋 Google Script Copied!');
+}
+
+function exportCSV() {
+  const headers = ['SO', 'Retailer', "BVS User I'd", 'TELENOR LOAD', 'NAME', 'CNIC', 'ADRESS', 'Filled By'];
+  const csvRows = [headers.join(',')];
+  records.forEach(r => {
+    const row = [
+      r.so,
+      r.retailer,
+      `"${(r.bvs || '').replace(/"/g, '""')}"`,
+      `"${(r.telenor || '').replace(/"/g, '""')}"`,
+      `"${(r.name || '').replace(/"/g, '""')}"`,
+      `"${(r.cnic || '').replace(/"/g, '""')}"`,
+      `"${(r.address || '').replace(/"/g, '""')}"`,
+      `"${(r.filledBy || '').replace(/"/g, '""')}"`
+    ];
+    csvRows.push(row.join(','));
+  });
+  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'imam_completed_data.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📥 Excel CSV Downloaded!');
+}
+
+init();
+</script>
 </body>
 </html>
