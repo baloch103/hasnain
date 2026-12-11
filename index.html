@@ -399,6 +399,20 @@
       <input type="tel" id="inpTelenor" placeholder="e.g. 0345xxxxxxx">
     </div>
     <div class="form-group">
+      <label>Telenor BVS Imei</label>
+      <input type="text" id="inpTelenorImei" placeholder="Enter Telenor BVS IMEI">
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Uload Sale</label>
+        <input type="text" id="inpUloadSale" placeholder="e.g. 5000">
+      </div>
+      <div class="form-group">
+        <label>Telenor Load Sale</label>
+        <input type="text" id="inpTelenorSale" placeholder="e.g. 3000">
+      </div>
+    </div>
+    <div class="form-group">
       <label>NAME (Retailer Full Name)</label>
       <input type="text" id="inpName" placeholder="Enter Full Name">
     </div>
@@ -583,6 +597,7 @@ function renderList() {
           <div class="filled-preview">
             <b>${r.name}</b> • ${r.cnic}<br>
             <span style="color:var(--muted);">${r.address || 'No address'}</span>
+            ${(r.telenorImei || r.uloadSale || r.telenorSale) ? `<br><span style="color:var(--primary); font-weight:600;">IMEI: ${r.telenorImei || '-'} | Uload: ${r.uloadSale || '-'} | T-Sale: ${r.telenorSale || '-'}</span>` : ''}
           </div>
         ` : ''}
       </div>
@@ -599,6 +614,9 @@ function openEditModal(id) {
   document.getElementById('viewRetailer').textContent = r.retailer;
   document.getElementById('inpBvs').value = r.bvs || '';
   document.getElementById('inpTelenor').value = r.telenor || '';
+  document.getElementById('inpTelenorImei').value = r.telenorImei || '';
+  document.getElementById('inpUloadSale').value = r.uloadSale || '';
+  document.getElementById('inpTelenorSale').value = r.telenorSale || '';
   document.getElementById('inpName').value = r.name || '';
   document.getElementById('inpCnic').value = r.cnic || '';
   document.getElementById('inpAddress').value = r.address || '';
@@ -617,6 +635,9 @@ function saveRecord() {
 
   records[idx].bvs = document.getElementById('inpBvs').value.trim();
   records[idx].telenor = document.getElementById('inpTelenor').value.trim();
+  records[idx].telenorImei = document.getElementById('inpTelenorImei').value.trim();
+  records[idx].uloadSale = document.getElementById('inpUloadSale').value.trim();
+  records[idx].telenorSale = document.getElementById('inpTelenorSale').value.trim();
   records[idx].name = document.getElementById('inpName').value.trim();
   records[idx].cnic = document.getElementById('inpCnic').value.trim();
   records[idx].address = document.getElementById('inpAddress').value.trim();
@@ -698,22 +719,22 @@ function doPost(e) {
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
     if (data[i][0] == body.id) {
-      sheet.getRange(i + 1, 1, 1, 10).setValues([[body.id, body.so, body.team, body.retailer, body.bvs, body.telenor, body.name, body.cnic, body.address, body.filledBy]]);
+      sheet.getRange(i + 1, 1, 1, 13).setValues([[body.id, body.so, body.team, body.retailer, body.bvs, body.telenor, body.telenorImei || '', body.uloadSale || '', body.telenorSale || '', body.name, body.cnic, body.address, body.filledBy]]);
       return ContentService.createTextOutput("OK");
     }
   }
-  sheet.appendRow([body.id, body.so, body.team, body.retailer, body.bvs, body.telenor, body.name, body.cnic, body.address, body.filledBy]);
+  sheet.appendRow([body.id, body.so, body.team, body.retailer, body.bvs, body.telenor, body.telenorImei || '', body.uloadSale || '', body.telenorSale || '', body.name, body.cnic, body.address, body.filledBy]);
   return ContentService.createTextOutput("OK");
 }`;
   navigator.clipboard.writeText(code).then(() => showToast('Script Code Copied!'));
 }
 
 function exportCSV() {
-  const headers = ['ID', 'Team', 'SO', 'Retailer', 'BVS User ID', 'Telenor Load', 'Name', 'CNIC', 'Address', 'Filled By'];
+  const headers = ['ID', 'Team', 'SO', 'Retailer', 'BVS User ID', 'Telenor Load', 'Telenor BVS Imei', 'Uload Sale', 'Telenor Load Sale', 'Name', 'CNIC', 'Address', 'Filled By'];
   const csvRows = [headers.join(',')];
   records.forEach(r => {
     const row = [
-      r.id, r.team, r.so, r.retailer, r.bvs, r.telenor, r.name, r.cnic, r.address, r.filledBy || ''
+      r.id, r.team, r.so, r.retailer, r.bvs, r.telenor, r.telenorImei || '', r.uloadSale || '', r.telenorSale || '', r.name, r.cnic, r.address, r.filledBy || ''
     ].map(v => '"' + String(v || '').replace(/"/g, '""') + '"');
     csvRows.push(row.join(','));
   });
