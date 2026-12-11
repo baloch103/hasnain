@@ -34,18 +34,25 @@ function doGet(e) {
 
 function doPost(e) {
   try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonResponse({ status: "error", message: "No payload received" });
+    }
+
     const payload = JSON.parse(e.postData.contents);
     const sheetName = payload.sheet;
     const rowNumber = Number(payload.rowNumber);
 
-    if (!ALLOWED_SHEETS.includes(sheetName) || rowNumber < 2) {
+    if (!ALLOWED_SHEETS.includes(sheetName) || !Number.isInteger(rowNumber) || rowNumber < 2) {
       return jsonResponse({ status: "error", message: "Invalid parameters" });
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      return jsonResponse({ status: "error", message: "Sheet not found: " + sheetName });
+    }
 
-    // کالم C (3) کان H (8) تائين ڊيٽا اپڊيٽ ڪرڻ
+    // Column C (3) se H (8) tak data update karna
     const values = [[
       payload.bvsId || "",
       payload.telenorLoad || "",
