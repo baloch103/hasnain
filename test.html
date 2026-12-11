@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en"><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Retailer Data Entry Portal</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --warning: #d97706;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    background: #cbd5e1;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 25px rgba(0,0,0,0.15);
+  }
+  .header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    padding: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .sync-badge {
+    font-size: 11px;
+    background: rgba(255,255,255,0.2);
+    padding: 4px 8px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #4ade80;
+  }
+  .dot.offline { background: #fbbf24; }
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.13);
+    padding: 6px;
+    border-radius: 8px;
+  }
+  .stat-val { font-size: 16px; font-weight: 700; }
+  .stat-lbl { font-size: 10px; opacity: 0.9; text-transform: uppercase; }
+
+  .toolbar {
+    padding: 12px 14px 6px;
+    background: var(--bg);
+    position: sticky;
+    top: 102px;
+    z-index: 15;
+  }
+  .row-2 {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: white;
+    color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .list-container {
+    padding: 8px 14px 80px;
+    flex: 1;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 13px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    cursor: pointer;
+    transition: transform 0.1s;
+    border-left: 4px solid var(--warning);
+  }
+  .card.completed {
+    border-left-color: var(--success);
+  }
+  .card:active { transform: scale(0.99); }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .sr-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--primary);
+    background: #ccfbf1;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .team-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e40af;
+    background: #dbeafe;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .status-tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .status-pending { background: #fef3c7; color: #b45309; }
+  .status-done { background: #dcfce7; color: #15803d; }
+  .retailer-num {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+  .meta-row {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .filled-preview {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
+    color: #334155;
+    line-height: 1.45;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    gap: 8px;
+    z-index: 20;
+  }
+  .btn {
+    flex: 1;
+    padding: 11px;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-secondary { background: #e2e8f0; color: var(--text); }
+  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    display: none;
+    justify-content: center;
+    align-items: flex-end;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-radius: 18px 18px 0 0;
+    padding: 18px;
+    max-height: 92vh;
+    overflow-y: auto;
+    animation: slideUp 0.2s ease-out;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { margin: 0; font-size: 17px; }
+  .close-btn {
+    background: #f1f5f9;
+    border: none;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .form-group { margin-bottom: 12px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .readonly-box {
+    background: #f8fafc;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .info-banner {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 100;
+    display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast">Saved!</div>
+
+<div class="app-shell">
+  <div class="header">
+    <div class="header-top">
+      <h1>📋 Retailer Data Entry</h1>
+      <div class="sync-badge" onclick="openSetupModal()" style="cursor:pointer;">
+        <span class="dot offline" id="syncDot"></span>
+        <span id="syncText">Offline Mode</span>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-val" id="statTotal">531</div>
+        <div class="stat-lbl">Total</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statDone">0</div>
+        <div class="stat-lbl">Completed</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statPending">531</div>
+        <div class="stat-lbl">Pending</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="row-2">
+      <input type="text" id="searchInput" placeholder="🔍 Search Retailer, BVS, Name, CNIC..." oninput="renderList()">
+      <select id="workerSelect" style="max-width: 155px;" onchange="changeWorker()">
+        <option value="All">👥 All (531)</option>
+        <option value="RAZA">RAZA (140)</option>
+        <option value="IMAM BUX">IMAM BUX (137)</option>
+        <option value="MANSOOR">MANSOOR (106)</option>
+        <option value="OFFICE">OFFICE (101)</option>
+        <option value="FAIZAN1">FAIZAN1 (47)</option>
+      </select>
+    </div>
+    <div class="filter-pills">
+      <button class="pill active" onclick="setStatusFilter('all', this)">All Records</button>
+      <button class="pill" onclick="setStatusFilter('pending', this)">⏳ Pending</button>
+      <button class="pill" onclick="setStatusFilter('done', this)">✅ Completed</button>
+    </div>
+  </div>
+
+  <div class="list-container" id="listContainer"></div>
+
+  <div class="bottom-bar">
+    <button class="btn btn-outline" onclick="openSetupModal()">⚙️ Supabase</button>
+    <button class="btn btn-secondary" onclick="syncNow()">🔄 Refresh</button>
+    <button class="btn btn-primary" onclick="exportCSV()">📥 Export Excel</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Edit Record #1</h2>
+      <button class="close-btn" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <input type="hidden" id="editId">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+      <div>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">SO NUMBER</label>
+        <div class="readonly-box" id="viewSo"></div>
+      </div>
+      <div>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">RETAILER NUMBER</label>
+        <div class="readonly-box" id="viewRetailer"></div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>BVS User ID</label>
+      <input type="text" id="inpBvs" placeholder="e.g. UMFDHK0116">
+    </div>
+    <div class="form-group">
+      <label>TELENOR LOAD (Number)</label>
+      <input type="tel" id="inpTelenor" placeholder="e.g. 0345xxxxxxx">
+    </div>
+    <div class="form-group">
+      <label>Telenor BVS Imei</label>
+      <input type="text" id="inpTelenorImei" placeholder="Enter Telenor BVS IMEI">
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Uload Sale</label>
+        <input type="text" id="inpUloadSale" placeholder="e.g. 5000">
+      </div>
+      <div class="form-group">
+        <label>Telenor Load Sale</label>
+        <input type="text" id="inpTelenorSale" placeholder="e.g. 3000">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>NAME (Retailer Full Name)</label>
+      <input type="text" id="inpName" placeholder="Enter Full Name">
+    </div>
+    <div class="form-group">
+      <label>CNIC (13 Digits)</label>
+      <input type="tel" id="inpCnic" maxlength="15" placeholder="45102-xxxxxxx-x">
+    </div>
+    <div class="form-group">
+      <label>ADDRESS (Shop / Village / City)</label>
+      <input type="text" id="inpAddress" placeholder="Enter Complete Address">
+    </div>
+    <div class="form-group">
+      <label>Filled By (Worker Name)</label>
+      <select id="inpFilledBy">
+        <option value="RAZA">RAZA</option>
+        <option value="IMAM BUX">IMAM BUX</option>
+        <option value="MANSOOR">MANSOOR</option>
+        <option value="OFFICE">OFFICE</option>
+        <option value="FAIZAN1">FAIZAN1</option>
+        <option value="Admin">Admin</option>
+      </select>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <button class="btn btn-secondary" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRecord()">💾 Save Record</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="setupModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙️ Supabase Live Sync</h2>
+      <button class="close-btn" onclick="closeModal('setupModal')">&times;</button>
+    </div>
+    <div class="info-banner">
+      Frontend code mein sirf <b>Publishable / Anon Key</b> use karein (secret key kabhi browser code mein na likhein). Table name: <b>retailer_records</b>.
+    </div>
+    <div class="form-group">
+      <label>Supabase Project URL</label>
+      <input type="url" id="supabaseUrlInput" placeholder="https://egzvuuxxkhdukcxjapjv.supabase.co">
+    </div>
+    <div class="form-group">
+      <label>Supabase Publishable / Anon Key</label>
+      <input type="text" id="supabaseKeyInput" placeholder="Paste your publishable or anon key">
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button class="btn btn-primary" onclick="saveSupabaseConfig()">Save & Connect</button>
+      <button class="btn btn-outline" onclick="copySqlCode()">📋 Copy SQL Code</button>
+    </div>
+    <details style="font-size:12px; color:var(--muted);">
+      <summary style="cursor:pointer; font-weight:600; color:var(--text);">Supabase Connect Karne Ka Tarika</summary>
+      <ol style="padding-left:18px; line-height:1.5; margin-top:6px;">
+        <li>Supabase project mein <b>SQL Editor</b> kholein aur "Copy SQL Code" wala SQL run karein.</li>
+        <li><b>Project Settings &gt; API</b> se apni <b>Project URL</b> aur <b>Publishable / Anon</b> key copy karein.</li>
+        <li>Upar boxes mein paste karke <b>Save &amp; Connect</b> dabayein.</li>
+        <li>Koi bhi record save karne par wo <b>retailer_records</b> table mein online save ho jayega.</li>
+      </ol>
+    </details>
+  </div>
+</div>
+
+<script>
+const INITIAL_DATA = [{"id": 1, "so": "923313122833", "team": "RAZA", "retailer": "923312532633", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 2, "so": "923313122833", "team": "RAZA", "retailer": "923362374832", "bvs": "UMFDHK0034", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 3, "so": "923313122833", "team": "RAZA", "retailer": "923318017926", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 4, "so": "923337232282", "team": "FAIZAN1", "retailer": "923353265745", "bvs": "UMFDHK0201", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 5, "so": "923313122833", "team": "RAZA", "retailer": "923362115514", "bvs": "UMFDHK0271", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 6, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327846357", "bvs": "UMFDHK0116", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 7, "so": "923313122833", "team": "RAZA", "retailer": "923327846506", "bvs": "UMFDHK0172", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 8, "so": "923313122833", "team": "RAZA", "retailer": "923327846348", "bvs": "UMFDHK0164", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 9, "so": "923318016726", "team": "IMAM BUX", "retailer": "923300245703", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 10, "so": "923313122833", "team": "RAZA", "retailer": "923343742773", "bvs": "UMFDHK0323", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 11, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337106675", "bvs": "UMFDHK0032", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 12, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327844962", "bvs": "UMFSUK0853", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 13, "so": "923313122833", "team": "RAZA", "retailer": "923341338980", "bvs": "UMFDHK0127", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 14, "so": "923313122833", "team": "RAZA", "retailer": "923302747099", "bvs": "UMFDHK0235", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 15, "so": "923313122833", "team": "RAZA", "retailer": "923313425183", "bvs": "UDODHK0105", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 16, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936827", "bvs": "UMFDHK0169", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 17, "so": "923313122833", "team": "RAZA", "retailer": "923327845820", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 18, "so": "923313122833", "team": "RAZA", "retailer": "923341338045", "bvs": "UMFDHK0174", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 19, "so": "923332541145", "team": "MANSOOR", "retailer": "923363624603", "bvs": "UMFDHK0176", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 20, "so": "923332541145", "team": "MANSOOR", "retailer": "923312515292", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 21, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322589372", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 22, "so": "923337232282", "team": "FAIZAN1", "retailer": "923362043112", "bvs": "UMFDHK0276", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 23, "so": "923337232282", "team": "FAIZAN1", "retailer": "923311206133", "bvs": "UMFDHK0210", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 24, "so": "923313122833", "team": "RAZA", "retailer": "923313235138", "bvs": "UMFDHK0302", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 25, "so": "923313122833", "team": "RAZA", "retailer": "923362431131", "bvs": "UMFDHK0059", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 26, "so": "923337232282", "team": "FAIZAN1", "retailer": "923316244117", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 27, "so": "923313122833", "team": "RAZA", "retailer": "923362797261", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 28, "so": "923313122833", "team": "RAZA", "retailer": "923341339851", "bvs": "UMFDHK0128", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 29, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338871", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 30, "so": "923337233868", "team": "OFFICE", "retailer": "923350000515", "bvs": "UMFDHK0358", "telenor": "5.52", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 31, "so": "923313122833", "team": "RAZA", "retailer": "923323485101", "bvs": "UMFDHK0339", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 32, "so": "923318016726", "team": "IMAM BUX", "retailer": "923310337288", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 33, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323783457", "bvs": "UMFDHK0106", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 34, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312563073", "bvs": "UMFDHK0275", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 35, "so": "923332541145", "team": "MANSOOR", "retailer": "923313209147", "bvs": "UMFMPM0067", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 36, "so": "923313122833", "team": "RAZA", "retailer": "923312696875", "bvs": "UMFDHK0246", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 37, "so": "923313122833", "team": "RAZA", "retailer": "923313303704", "bvs": "UMFDHK0223", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 38, "so": "923332541145", "team": "MANSOOR", "retailer": "923327845030", "bvs": "UMFDHK0171", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 39, "so": "923337232282", "team": "FAIZAN1", "retailer": "923318249255", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 40, "so": "923313122833", "team": "RAZA", "retailer": "923311310189", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 41, "so": "923313122833", "team": "RAZA", "retailer": "923327844980", "bvs": "UMFDHK0071", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 42, "so": "923337232282", "team": "FAIZAN1", "retailer": "923341338274", "bvs": "UMFDHK0119", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 43, "so": "923337232282", "team": "FAIZAN1", "retailer": "923342569045", "bvs": "UMFDHK0320", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 44, "so": "923337232282", "team": "FAIZAN1", "retailer": "923363958267", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 45, "so": "923332541145", "team": "MANSOOR", "retailer": "923368923804", "bvs": "UMFDHK0220", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 46, "so": "923313122833", "team": "RAZA", "retailer": "923328283906", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 47, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532918", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 48, "so": "923313122833", "team": "RAZA", "retailer": "923362435287", "bvs": "UMFDHK0175", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 49, "so": "923337232282", "team": "FAIZAN1", "retailer": "923323783557", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 50, "so": "923337232282", "team": "FAIZAN1", "retailer": "923362780408", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 51, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338969", "bvs": "UMFDHK0122", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 52, "so": "923332541145", "team": "MANSOOR", "retailer": "923362780693", "bvs": "UMFDHK0250", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 53, "so": "923318016726", "team": "IMAM BUX", "retailer": "923368988440", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 54, "so": "923337232282", "team": "FAIZAN1", "retailer": "923311372376", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 55, "so": "923332541145", "team": "MANSOOR", "retailer": "923322664257", "bvs": "UMFDHK0137", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 56, "so": "923313122833", "team": "RAZA", "retailer": "923312712316", "bvs": "UMFDHK0198", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 57, "so": "923313122833", "team": "RAZA", "retailer": "923327846092", "bvs": "UMFSUK0647", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 58, "so": "923313122833", "team": "RAZA", "retailer": "923352744295", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 59, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370482", "bvs": "UMFMPM0043", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 60, "so": "923318016726", "team": "IMAM BUX", "retailer": "923358156920", "bvs": "UMFDHK0240", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 61, "so": "923337233868", "team": "OFFICE", "retailer": "923343297928", "bvs": "", "telenor": "11233.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 62, "so": "923332541145", "team": "MANSOOR", "retailer": "923316063353", "bvs": "UMFDHK0207", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 63, "so": "923318016726", "team": "IMAM BUX", "retailer": "923367241254", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 64, "so": "923332541145", "team": "MANSOOR", "retailer": "923363841429", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 65, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338248", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 66, "so": "923318016726", "team": "IMAM BUX", "retailer": "923328394754", "bvs": "UMFDHK0344", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 67, "so": "923337232282", "team": "FAIZAN1", "retailer": "923324220054", "bvs": "UR00004145", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 68, "so": "923332541145", "team": "MANSOOR", "retailer": "923304391970", "bvs": "UMFDHK0359", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 69, "so": "923313122833", "team": "RAZA", "retailer": "923342438000", "bvs": "UMFDHK0336", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 70, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338966", "bvs": "UMFDHK0097", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 71, "so": "923313122833", "team": "RAZA", "retailer": "923347956662", "bvs": "UMFDHK0328", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 72, "so": "923332541145", "team": "MANSOOR", "retailer": "923302427887", "bvs": "UMFDHK0199", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 73, "so": "923318016726", "team": "IMAM BUX", "retailer": "923354551962", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 74, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322590248", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 75, "so": "923332541145", "team": "MANSOOR", "retailer": "923322591556", "bvs": "UMFDHK0206", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 76, "so": "923332541145", "team": "MANSOOR", "retailer": "923342569693", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 77, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936650", "bvs": "UMFDHK0190", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 78, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322589771", "bvs": "UMFDHK0270", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 79, "so": "923313122833", "team": "RAZA", "retailer": "923362374845", "bvs": "UMFDHK0039", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 80, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362629484", "bvs": "UMFDHK0247", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 81, "so": "923337232282", "team": "FAIZAN1", "retailer": "923365333542", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 82, "so": "923313122833", "team": "RAZA", "retailer": "923322589836", "bvs": "UMFDHK0105", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 83, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318249059", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 84, "so": "923313122833", "team": "RAZA", "retailer": "923318016078", "bvs": "UMFDHK0254", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 85, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327846525", "bvs": "UMFDHK0294", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 86, "so": "923313122833", "team": "RAZA", "retailer": "923342827442", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 87, "so": "923337233868", "team": "OFFICE", "retailer": "923352235752", "bvs": "UMFDHK0338", "telenor": "9.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 88, "so": "923332541145", "team": "MANSOOR", "retailer": "923353849277", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 89, "so": "923313122833", "team": "RAZA", "retailer": "923313303697", "bvs": "UR00000790", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 90, "so": "923337232282", "team": "FAIZAN1", "retailer": "923379595401", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 91, "so": "923313122833", "team": "RAZA", "retailer": "923342157828", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 92, "so": "923313122833", "team": "RAZA", "retailer": "923322883154", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 93, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304208470", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 94, "so": "923332541145", "team": "MANSOOR", "retailer": "923312073279", "bvs": "UMFDHK0286", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 95, "so": "923318016726", "team": "IMAM BUX", "retailer": "923303811650", "bvs": "UMFDHK0297", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 96, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313638728", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 97, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312625138", "bvs": "UMFDHK0249", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 98, "so": "923332541145", "team": "MANSOOR", "retailer": "923343340746", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 99, "so": "923337232282", "team": "FAIZAN1", "retailer": "923379595351", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 100, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312514672", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 101, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532204", "bvs": "UMFDHK0293", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 102, "so": "923337232282", "team": "FAIZAN1", "retailer": "923357276472", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 103, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370468", "bvs": "UMFMPM0025", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 104, "so": "923318016726", "team": "IMAM BUX", "retailer": "923311340120", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 105, "so": "923318016726", "team": "IMAM BUX", "retailer": "923342499234", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 106, "so": "923318016726", "team": "IMAM BUX", "retailer": "923357567913", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 107, "so": "923318016726", "team": "IMAM BUX", "retailer": "923342156919", "bvs": "UMFDHK0200", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 108, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313138265", "bvs": "UMFDHK0010", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 109, "so": "923313122833", "team": "RAZA", "retailer": "923312562073", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 110, "so": "923332541145", "team": "MANSOOR", "retailer": "923379595394", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 111, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313201420", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 112, "so": "923313122833", "team": "RAZA", "retailer": "923314839663", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 113, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351339024", "bvs": "UMFDHK0123", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 114, "so": "923337232282", "team": "FAIZAN1", "retailer": "923353204527", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 115, "so": "923332541145", "team": "MANSOOR", "retailer": "923313085869", "bvs": "UMFGHT0111", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 116, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363764480", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 117, "so": "923332541145", "team": "MANSOOR", "retailer": "923312697542", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 118, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337258963", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 119, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312532263", "bvs": "UDODHK0140", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 120, "so": "923313122833", "team": "RAZA", "retailer": "923378675537", "bvs": "UMFDHK0373", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 121, "so": "923313122833", "team": "RAZA", "retailer": "923313303184", "bvs": "UMFDHK0231", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 122, "so": "923318016726", "team": "IMAM BUX", "retailer": "923303810735", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 123, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312872546", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 124, "so": "923332541145", "team": "MANSOOR", "retailer": "923362771597", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 125, "so": "923318016726", "team": "IMAM BUX", "retailer": "923328283924", "bvs": "UMFDHK0229", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 126, "so": "923332541145", "team": "MANSOOR", "retailer": "923362240774", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 127, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313080318", "bvs": "UMFDHK0117", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 128, "so": "923337232282", "team": "FAIZAN1", "retailer": "923317543398", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 129, "so": "923332541145", "team": "MANSOOR", "retailer": "923313708838", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 130, "so": "923313122833", "team": "RAZA", "retailer": "923328252960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 131, "so": "923332541145", "team": "MANSOOR", "retailer": "923317873409", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 132, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337264117", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 133, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363845733", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 134, "so": "923313122833", "team": "RAZA", "retailer": "923362374595", "bvs": "UMFSUK0234", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 135, "so": "923313122833", "team": "RAZA", "retailer": "923362069638", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 136, "so": "923313122833", "team": "RAZA", "retailer": "923358167465", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 137, "so": "923313122833", "team": "RAZA", "retailer": "923367552245", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 138, "so": "923337233868", "team": "OFFICE", "retailer": "923358003368", "bvs": "", "telenor": "4185.76", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 139, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322949503", "bvs": "UMFDHK0225", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 140, "so": "923332541145", "team": "MANSOOR", "retailer": "923361845582", "bvs": "UMFDHK0197", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 141, "so": "923332541145", "team": "MANSOOR", "retailer": "923322949266", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 142, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302938513", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 143, "so": "923332541145", "team": "MANSOOR", "retailer": "923313085941", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 144, "so": "923332541145", "team": "MANSOOR", "retailer": "923340362539", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 145, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318248536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 146, "so": "923313122833", "team": "RAZA", "retailer": "923313305360", "bvs": "UMFDHK0227", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 147, "so": "923313122833", "team": "RAZA", "retailer": "923353151740", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 148, "so": "923337232282", "team": "FAIZAN1", "retailer": "923313091511", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 149, "so": "923313122833", "team": "RAZA", "retailer": "923308362453", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 150, "so": "923313122833", "team": "RAZA", "retailer": "923311340069", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 151, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532282", "bvs": "UDODHK0138", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 152, "so": "923337233868", "team": "OFFICE", "retailer": "923350000514", "bvs": "UMFDHK0282", "telenor": "2138.21", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 153, "so": "923313122833", "team": "RAZA", "retailer": "923302427470", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 154, "so": "923313122833", "team": "RAZA", "retailer": "923327846082", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 155, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363955126", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 156, "so": "923332541145", "team": "MANSOOR", "retailer": "923312616935", "bvs": "UMFDHK0371", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 157, "so": "923332541145", "team": "MANSOOR", "retailer": "923304622947", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 158, "so": "923332541145", "team": "MANSOOR", "retailer": "923313318829", "bvs": "UMFDHK0216", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 159, "so": "923313122833", "team": "RAZA", "retailer": "923316244406", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 160, "so": "923318016726", "team": "IMAM BUX", "retailer": "923358758061", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 161, "so": "923337233868", "team": "OFFICE", "retailer": "923313130373", "bvs": "", "telenor": "1684.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 162, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322949335", "bvs": "UMFDHK0182", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 163, "so": "923313122833", "team": "RAZA", "retailer": "923313230859", "bvs": "UMFDHK0243", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 164, "so": "923332541145", "team": "MANSOOR", "retailer": "923312994879", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 165, "so": "923332541145", "team": "MANSOOR", "retailer": "923316299941", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 166, "so": "923332541145", "team": "MANSOOR", "retailer": "923345228723", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 167, "so": "923313122833", "team": "RAZA", "retailer": "923310325226", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 168, "so": "923318016726", "team": "IMAM BUX", "retailer": "923331626145", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 169, "so": "923313122833", "team": "RAZA", "retailer": "923312744128", "bvs": "UMFDHK0232", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 170, "so": "923332541145", "team": "MANSOOR", "retailer": "923322766936", "bvs": "UMFDHK0194", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 171, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209154", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 172, "so": "923313122833", "team": "RAZA", "retailer": "923341338259", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 173, "so": "923313122833", "team": "RAZA", "retailer": "923362077405", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 174, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302489067", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 175, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936796", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 176, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362374914", "bvs": "UMFDHK0041", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 177, "so": "923332541145", "team": "MANSOOR", "retailer": "923367079483", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 178, "so": "923313122833", "team": "RAZA", "retailer": "923327846358", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 179, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 180, "so": "923318016726", "team": "IMAM BUX", "retailer": "923310308560", "bvs": "UMFDHK0202", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 181, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322589852", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 182, "so": "923313122833", "team": "RAZA", "retailer": "923342744124", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 183, "so": "923313122833", "team": "RAZA", "retailer": "923319600441", "bvs": "UMFDHK0321", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 184, "so": "923332541145", "team": "MANSOOR", "retailer": "923342499213", "bvs": "UMFDHK0195", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 185, "so": "923313122833", "team": "RAZA", "retailer": "923308589365", "bvs": "UMFDHK0355", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 186, "so": "923337233868", "team": "OFFICE", "retailer": "923305055230", "bvs": "", "telenor": "2154", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 187, "so": "923313122833", "team": "RAZA", "retailer": "923302398824", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 188, "so": "923313122833", "team": "RAZA", "retailer": "923301822356", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 189, "so": "923332541145", "team": "MANSOOR", "retailer": "923304533053", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 190, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322591737", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 191, "so": "923313122833", "team": "RAZA", "retailer": "923347667908", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 192, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337213656", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 193, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361391689", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 194, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363958921", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 195, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361133801", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 196, "so": "923313122833", "team": "RAZA", "retailer": "923322868157", "bvs": "UMFDHK0242", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 197, "so": "923313122833", "team": "RAZA", "retailer": "923337246686", "bvs": "UMFDHK0316", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 198, "so": "923313122833", "team": "RAZA", "retailer": "923337106397", "bvs": "UMFSUK0033", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 199, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362431242", "bvs": "UMFDHK0062", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 200, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313728262", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 201, "so": "923318016726", "team": "IMAM BUX", "retailer": "923331626027", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 202, "so": "923313122833", "team": "RAZA", "retailer": "923323088843", "bvs": "UMFDHK0115", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 203, "so": "923332541145", "team": "MANSOOR", "retailer": "923379595390", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 204, "so": "923332541145", "team": "MANSOOR", "retailer": "923353022016", "bvs": "UMFDHK0251", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 205, "so": "923332541145", "team": "MANSOOR", "retailer": "923353595531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 206, "so": "923332541145", "team": "MANSOOR", "retailer": "923366889850", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 207, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302747102", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 208, "so": "923332541145", "team": "MANSOOR", "retailer": "923316063391", "bvs": "UMFDHK0253", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 209, "so": "923313122833", "team": "RAZA", "retailer": "923362374578", "bvs": "UMFDHK0026", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 210, "so": "923332541145", "team": "MANSOOR", "retailer": "923353595580", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 211, "so": "923332541145", "team": "MANSOOR", "retailer": "923342525201", "bvs": "UMFDHK0301", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 212, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313110336", "bvs": "UMFDHK0087", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 213, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313110328", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 214, "so": "923313122833", "team": "RAZA", "retailer": "923327846365", "bvs": "UMFSUK0611", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 215, "so": "923313122833", "team": "RAZA", "retailer": "923357276560", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 216, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327844961", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 217, "so": "923313122833", "team": "RAZA", "retailer": "923337241851", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 218, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312548640", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 219, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337106681", "bvs": "UMFDHK0038", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 220, "so": "923318016726", "team": "IMAM BUX", "retailer": "923353176548", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 221, "so": "923332541145", "team": "MANSOOR", "retailer": "923316063487", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 222, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362780574", "bvs": "UMFDHK0230", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 223, "so": "923318016726", "team": "IMAM BUX", "retailer": "923350299103", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 224, "so": "923313122833", "team": "RAZA", "retailer": "923328252602", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 225, "so": "923332541145", "team": "MANSOOR", "retailer": "923316299943", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 226, "so": "923313122833", "team": "RAZA", "retailer": "923308073997", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 227, "so": "923337232282", "team": "FAIZAN1", "retailer": "923351331310", "bvs": "UMFDHK0155", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 228, "so": "923337232282", "team": "FAIZAN1", "retailer": "923335958859", "bvs": "UMFDHK0314", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 229, "so": "923313122833", "team": "RAZA", "retailer": "923313639522", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 230, "so": "923332541145", "team": "MANSOOR", "retailer": "923313130192", "bvs": "UMFDHK0006", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 231, "so": "923313122833", "team": "RAZA", "retailer": "923337106623", "bvs": "UMFDHK0023", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 232, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337106102", "bvs": "UMFDHK0001", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 233, "so": "923313122833", "team": "RAZA", "retailer": "923303458627", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 234, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323936733", "bvs": "UMFDHK0183", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 235, "so": "923313122833", "team": "RAZA", "retailer": "923308568225", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 236, "so": "923313122833", "team": "RAZA", "retailer": "923313638921", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 237, "so": "923313122833", "team": "RAZA", "retailer": "923323710530", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 238, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363995369", "bvs": "UMFDHK0326", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 239, "so": "923313122833", "team": "RAZA", "retailer": "923312564828", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 240, "so": "923318016726", "team": "IMAM BUX", "retailer": "923311208508", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 241, "so": "923332541145", "team": "MANSOOR", "retailer": "923322454291", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 242, "so": "923318016726", "team": "IMAM BUX", "retailer": "923336398784", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 243, "so": "923332541145", "team": "MANSOOR", "retailer": "923308724324", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 244, "so": "923313122833", "team": "RAZA", "retailer": "923353866996", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 245, "so": "923313122833", "team": "RAZA", "retailer": "923379595391", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 246, "so": "923332541145", "team": "MANSOOR", "retailer": "923342439412", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 247, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323581293", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 248, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209105", "bvs": "UMFDHK0272", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 249, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337106514", "bvs": "UMFDHK0020", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 250, "so": "923337233868", "team": "OFFICE", "retailer": "923361392048", "bvs": "UMFDHK0369", "telenor": "30.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 251, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362435138", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 252, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323936641", "bvs": "UMFDHK0132", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 253, "so": "923337233868", "team": "OFFICE", "retailer": "923367666468", "bvs": "UMFDHK0352", "telenor": "467.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 254, "so": "923337233868", "team": "OFFICE", "retailer": "923337218125", "bvs": "", "telenor": "53.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 255, "so": "923313122833", "team": "RAZA", "retailer": "923362431148", "bvs": "UMFDHK0060", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 256, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337227832", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 257, "so": "923337233868", "team": "OFFICE", "retailer": "923313209265", "bvs": "UMFDEH0001", "telenor": "54.81", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 258, "so": "923313122833", "team": "RAZA", "retailer": "923322949227", "bvs": "UMFDHK0130", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 259, "so": "923337233868", "team": "OFFICE", "retailer": "923312065979", "bvs": "UMFDHK0345", "telenor": "30.52", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 260, "so": "923337232282", "team": "FAIZAN1", "retailer": "923357783937", "bvs": "UMFDHK0353", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 261, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302643437", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 262, "so": "923318016726", "team": "IMAM BUX", "retailer": "923303919396", "bvs": "UMFDHK0370", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 263, "so": "923332541145", "team": "MANSOOR", "retailer": "923365333468", "bvs": "UMFDHK0325", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 264, "so": "923313122833", "team": "RAZA", "retailer": "923357486933", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 265, "so": "923337233868", "team": "OFFICE", "retailer": "923378566668", "bvs": "UMFDHK0360", "telenor": "37.14", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 266, "so": "923313122833", "team": "RAZA", "retailer": "923323461571", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 267, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327245938", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 268, "so": "923313122833", "team": "RAZA", "retailer": "923317276484", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 269, "so": "923318016726", "team": "IMAM BUX", "retailer": "923366089264", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 270, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209103", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 271, "so": "923337233868", "team": "OFFICE", "retailer": "923362374591", "bvs": "UMFSUK0230", "telenor": "82.97", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 272, "so": "923337233868", "team": "OFFICE", "retailer": "923337249214", "bvs": "UMFDHK0222", "telenor": "16.54", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 273, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318017335", "bvs": "UMFDHK0261", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 274, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323115991", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 275, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209151", "bvs": "UMFDHK0120", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 276, "so": "923337233868", "team": "OFFICE", "retailer": "923337242776", "bvs": "UMFDHK0361", "telenor": "1045.27", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 277, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361392353", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 278, "so": "923332541145", "team": "MANSOOR", "retailer": "923313209140", "bvs": "UMFDHK0269", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 279, "so": "923313122833", "team": "RAZA", "retailer": "923302641691", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 280, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304852362", "bvs": "UMFDHK0356", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 281, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337246846", "bvs": "UMFDHK0374", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 282, "so": "923337233868", "team": "OFFICE", "retailer": "923337190487", "bvs": "UMFDHK0357", "telenor": "16.39", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 283, "so": "923337233868", "team": "OFFICE", "retailer": "923337243049", "bvs": "UMFDHK0354", "telenor": "85.62", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 284, "so": "923337233868", "team": "OFFICE", "retailer": "923361118718", "bvs": "UR00000626", "telenor": "20", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 285, "so": "923337233868", "team": "OFFICE", "retailer": "923337238321", "bvs": "UMFDHK0368", "telenor": "392.05", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 286, "so": "923332541145", "team": "MANSOOR", "retailer": "923342987620", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 287, "so": "923332541145", "team": "MANSOOR", "retailer": "923345227954", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 288, "so": "923313122833", "team": "RAZA", "retailer": "923302427626", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 289, "so": "923337232282", "team": "FAIZAN1", "retailer": "923305920714", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 290, "so": "923313122833", "team": "RAZA", "retailer": "923310337285", "bvs": "UMFDHK0205", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 291, "so": "923313122833", "team": "RAZA", "retailer": "923313209241", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 292, "so": "923313122833", "team": "RAZA", "retailer": "923313825368", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 293, "so": "923313122833", "team": "RAZA", "retailer": "923320406622", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 294, "so": "923313122833", "team": "RAZA", "retailer": "923322589945", "bvs": "UMFDHK0069", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 295, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337231864", "bvs": "UMFDHK0341", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 296, "so": "923313122833", "team": "RAZA", "retailer": "923347992916", "bvs": "UMFDHK0362", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 297, "so": "923313122833", "team": "RAZA", "retailer": "923354709971", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 298, "so": "923313122833", "team": "RAZA", "retailer": "923379397586", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 299, "so": "923313122833", "team": "RAZA", "retailer": "923341337210", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 300, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363713677", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 301, "so": "923337233868", "team": "OFFICE", "retailer": "923304209487", "bvs": "", "telenor": "54.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 302, "so": "923337233868", "team": "OFFICE", "retailer": "923307672379", "bvs": "", "telenor": "267.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 303, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312951362", "bvs": "UMFDHK0312", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 304, "so": "923337232282", "team": "FAIZAN1", "retailer": "923323925811", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 305, "so": "923337233868", "team": "OFFICE", "retailer": "923327444439", "bvs": "UMFDHK0364", "telenor": "72.27", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 306, "so": "923337233868", "team": "OFFICE", "retailer": "923337216405", "bvs": "", "telenor": "324", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 307, "so": "923337233868", "team": "OFFICE", "retailer": "923337219628", "bvs": "", "telenor": "92.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 308, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337273944", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 309, "so": "923337233868", "team": "OFFICE", "retailer": "923372594632", "bvs": "", "telenor": "39.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 310, "so": "923337233868", "team": "OFFICE", "retailer": "923372594636", "bvs": "", "telenor": "721.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 311, "so": "923337233868", "team": "OFFICE", "retailer": "923377672208", "bvs": "UMFDHK0365", "telenor": "120.05", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 312, "so": "923332541145", "team": "MANSOOR", "retailer": "923308889955", "bvs": "UMFDHK0327", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 313, "so": "923332541145", "team": "MANSOOR", "retailer": "923309715539", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 314, "so": "923332541145", "team": "MANSOOR", "retailer": "923313085929", "bvs": "UMFGHT0125", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 315, "so": "923332541145", "team": "MANSOOR", "retailer": "923314839987", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 316, "so": "923332541145", "team": "MANSOOR", "retailer": "923361393961", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 317, "so": "923313122833", "team": "RAZA", "retailer": "923337106057", "bvs": "UMFDHK0012", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 318, "so": "923313122833", "team": "RAZA", "retailer": "923341385984", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 319, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302427494", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 320, "so": "923318016726", "team": "IMAM BUX", "retailer": "923333636436", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 321, "so": "923337232282", "team": "FAIZAN1", "retailer": "923307644440", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 322, "so": "923337233868", "team": "OFFICE", "retailer": "923320303189", "bvs": "", "telenor": "165.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 323, "so": "923337233868", "team": "OFFICE", "retailer": "923337246997", "bvs": "", "telenor": "374.61", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 324, "so": "923337233868", "team": "OFFICE", "retailer": "923342987003", "bvs": "UMFDHK0350", "telenor": "446.65", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 325, "so": "923337232282", "team": "FAIZAN1", "retailer": "923359555514", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 326, "so": "923337233868", "team": "OFFICE", "retailer": "923363191610", "bvs": "UMFDHK0375", "telenor": "1.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 327, "so": "923337233868", "team": "OFFICE", "retailer": "923304301973", "bvs": "", "telenor": "33.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 328, "so": "923337233868", "team": "OFFICE", "retailer": "923337215341", "bvs": "", "telenor": "39.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 329, "so": "923337233868", "team": "OFFICE", "retailer": "923337218021", "bvs": "", "telenor": "77", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 330, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370476", "bvs": "UMFMPM0033", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 331, "so": "923337233868", "team": "OFFICE", "retailer": "923317276123", "bvs": "", "telenor": "86", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 332, "so": "923337233868", "team": "OFFICE", "retailer": "923337179123", "bvs": "UMFDHK0367", "telenor": "51.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 333, "so": "923337233868", "team": "OFFICE", "retailer": "923337215142", "bvs": "", "telenor": "415.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 334, "so": "923337233868", "team": "OFFICE", "retailer": "923361394153", "bvs": "UMFDHK0366", "telenor": "246.8", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 335, "so": "923313122833", "team": "RAZA", "retailer": "923323169629", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 336, "so": "923313122833", "team": "RAZA", "retailer": "923303838151", "bvs": "UMFDHK0284", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 337, "so": "923337233868", "team": "OFFICE", "retailer": "923337241860", "bvs": "", "telenor": "1933.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 338, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318016134", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 339, "so": "923332541145", "team": "MANSOOR", "retailer": "923302337136", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 340, "so": "923332541145", "team": "MANSOOR", "retailer": "923302502536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 341, "so": "923332541145", "team": "MANSOOR", "retailer": "923309715532", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 342, "so": "923332541145", "team": "MANSOOR", "retailer": "923311381561", "bvs": "UMFDHK0337", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 343, "so": "923332541145", "team": "MANSOOR", "retailer": "923312073693", "bvs": "UMFDHK0285", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 344, "so": "923332541145", "team": "MANSOOR", "retailer": "923312532813", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 345, "so": "923332541145", "team": "MANSOOR", "retailer": "923312744342", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 346, "so": "923332541145", "team": "MANSOOR", "retailer": "923313138177", "bvs": "UMFMPM0011", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 347, "so": "923332541145", "team": "MANSOOR", "retailer": "923313838151", "bvs": "UMFDHK0281", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 348, "so": "923332541145", "team": "MANSOOR", "retailer": "923317899368", "bvs": "UDODHK0122", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 349, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936578", "bvs": "UMFDHK0168", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 350, "so": "923332541145", "team": "MANSOOR", "retailer": "923334748893", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 351, "so": "923332541145", "team": "MANSOOR", "retailer": "923337106132", "bvs": "UMFMPM0017", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 352, "so": "923332541145", "team": "MANSOOR", "retailer": "923337106406", "bvs": "UMFMPM0004", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 353, "so": "923332541145", "team": "MANSOOR", "retailer": "923337274498", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 354, "so": "923332541145", "team": "MANSOOR", "retailer": "923342499230", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 355, "so": "923332541145", "team": "MANSOOR", "retailer": "923342569675", "bvs": "UMFDHK0332", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 356, "so": "923332541145", "team": "MANSOOR", "retailer": "923344211531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 357, "so": "923332541145", "team": "MANSOOR", "retailer": "923350304685", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 358, "so": "923332541145", "team": "MANSOOR", "retailer": "923353794324", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 359, "so": "923332541145", "team": "MANSOOR", "retailer": "923360313195", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 360, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370481", "bvs": "UMFMPM0038", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 361, "so": "923332541145", "team": "MANSOOR", "retailer": "923362780409", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 362, "so": "923332541145", "team": "MANSOOR", "retailer": "923379595389", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 363, "so": "923313122833", "team": "RAZA", "retailer": "923302336453", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 364, "so": "923313122833", "team": "RAZA", "retailer": "923302427507", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 365, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304932572", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 366, "so": "923313122833", "team": "RAZA", "retailer": "923308246712", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 367, "so": "923313122833", "team": "RAZA", "retailer": "923308566745", "bvs": "UMFDHK0299", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 368, "so": "923313122833", "team": "RAZA", "retailer": "923312532768", "bvs": "UDODHK0134", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 369, "so": "923337233868", "team": "OFFICE", "retailer": "923312632861", "bvs": "", "telenor": "5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 370, "so": "923313122833", "team": "RAZA", "retailer": "923312565480", "bvs": "UDODHK0133", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 371, "so": "923313122833", "team": "RAZA", "retailer": "923313130387", "bvs": "UMFDHK0102", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 372, "so": "923313122833", "team": "RAZA", "retailer": "923313302532", "bvs": "UMFDHK0255", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 373, "so": "923313122833", "team": "RAZA", "retailer": "923317672000", "bvs": "UDODHK0142", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 374, "so": "923313122833", "team": "RAZA", "retailer": "923322467336", "bvs": "UMFDHK0310", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 375, "so": "923313122833", "team": "RAZA", "retailer": "923322949722", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 376, "so": "923313122833", "team": "RAZA", "retailer": "923323042950", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 377, "so": "923313122833", "team": "RAZA", "retailer": "923323947634", "bvs": "UMFDHK0342", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 378, "so": "923313122833", "team": "RAZA", "retailer": "923327846261", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 379, "so": "923313122833", "team": "RAZA", "retailer": "923332049868", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 380, "so": "923313122833", "team": "RAZA", "retailer": "923333820620", "bvs": "UMFDHK0329", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 381, "so": "923313122833", "team": "RAZA", "retailer": "923341023243", "bvs": "UMFDHK0300", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 382, "so": "923313122833", "team": "RAZA", "retailer": "923341333853", "bvs": "UMFDHK0305", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 383, "so": "923313122833", "team": "RAZA", "retailer": "923342986865", "bvs": "UMFDHK0318", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 384, "so": "923313122833", "team": "RAZA", "retailer": "923344671775", "bvs": "UMFDHK0340", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 385, "so": "923313122833", "team": "RAZA", "retailer": "923346370856", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 386, "so": "923313122833", "team": "RAZA", "retailer": "923346371658", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 387, "so": "923313122833", "team": "RAZA", "retailer": "923354709943", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 388, "so": "923313122833", "team": "RAZA", "retailer": "923361292922", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 389, "so": "923313122833", "team": "RAZA", "retailer": "923361393960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 390, "so": "923313122833", "team": "RAZA", "retailer": "923362444908", "bvs": "UMFDHK0311", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 391, "so": "923313122833", "team": "RAZA", "retailer": "923363253199", "bvs": "UMFDHK0245", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 392, "so": "923313122833", "team": "RAZA", "retailer": "923362780402", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 393, "so": "923313122833", "team": "RAZA", "retailer": "923363840925", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 394, "so": "923313122833", "team": "RAZA", "retailer": "923363844854", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 395, "so": "923313122833", "team": "RAZA", "retailer": "923363958289", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 396, "so": "923313122833", "team": "RAZA", "retailer": "923366965184", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 397, "so": "923313122833", "team": "RAZA", "retailer": "923363846051", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 398, "so": "923313122833", "team": "RAZA", "retailer": "923379595359", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 399, "so": "923318016726", "team": "IMAM BUX", "retailer": "923309715536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 400, "so": "923318016726", "team": "IMAM BUX", "retailer": "923311340125", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 401, "so": "923313122833", "team": "RAZA", "retailer": "923312564563", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 402, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312548152", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 403, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209104", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 404, "so": "923318016726", "team": "IMAM BUX", "retailer": "923314839714", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 405, "so": "923318016726", "team": "IMAM BUX", "retailer": "923317899355", "bvs": "UDODHK0119", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 406, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318018482", "bvs": "UMFDHK0268", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 407, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323348386", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 408, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323485865", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 409, "so": "923318016726", "team": "IMAM BUX", "retailer": "923332850362", "bvs": "UDODHK0102", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 410, "so": "923318016726", "team": "IMAM BUX", "retailer": "923339832500", "bvs": "UMFDHK0333", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 411, "so": "923318016726", "team": "IMAM BUX", "retailer": "923344807716", "bvs": "UMFDHK0348", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 412, "so": "923318016726", "team": "IMAM BUX", "retailer": "923347993531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 413, "so": "923318016726", "team": "IMAM BUX", "retailer": "923353730459", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 414, "so": "923318016726", "team": "IMAM BUX", "retailer": "923358156509", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 415, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361133107", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 416, "so": "923337233868", "team": "OFFICE", "retailer": "923361395058", "bvs": "UMFDHK0372", "telenor": "58.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 417, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362042756", "bvs": "UMFDHK0287", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 418, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363257660", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 419, "so": "923337233868", "team": "OFFICE", "retailer": "923312646672", "bvs": "", "telenor": "0", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 420, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363629930", "bvs": "UMFDHK0267", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 421, "so": "923337233868", "team": "OFFICE", "retailer": "923313195627", "bvs": "UMFDHK0322", "telenor": "265.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 422, "so": "923337232282", "team": "FAIZAN1", "retailer": "923339601279", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 423, "so": "923337233868", "team": "OFFICE", "retailer": "923343298065", "bvs": "UMFDHK0298", "telenor": "74.39", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 424, "so": "923337233868", "team": "OFFICE", "retailer": "923337619693", "bvs": "", "telenor": "15", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 425, "so": "923337233868", "team": "OFFICE", "retailer": "923368988500", "bvs": "UMFDHK0306", "telenor": "71.15", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 426, "so": "923337233868", "team": "OFFICE", "retailer": "923343701455", "bvs": "UMFDHK0334", "telenor": "31.17", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 427, "so": "923337233868", "team": "OFFICE", "retailer": "923369242686", "bvs": "UMFDHK0324", "telenor": "10.79", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 428, "so": "923337233868", "team": "OFFICE", "retailer": "923341338285", "bvs": "", "telenor": "436", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 429, "so": "923332541145", "team": "MANSOOR", "retailer": "923353595604", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 430, "so": "923337233868", "team": "OFFICE", "retailer": "923304204424", "bvs": "2LM", "telenor": "217", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 431, "so": "923337233868", "team": "OFFICE", "retailer": "923308692399", "bvs": "2LM", "telenor": "228.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 432, "so": "923337233868", "team": "OFFICE", "retailer": "923308695908", "bvs": "2LM", "telenor": "58.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 433, "so": "923337233868", "team": "OFFICE", "retailer": "923308696058", "bvs": "2LM", "telenor": "16", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 434, "so": "923337233868", "team": "OFFICE", "retailer": "923321849405", "bvs": "2LM", "telenor": "85.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 435, "so": "923332541145", "team": "MANSOOR", "retailer": "923308766278", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 436, "so": "923318016726", "team": "IMAM BUX", "retailer": "923321840732", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 437, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351689334", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 438, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351689656", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 439, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351689683", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 440, "so": "923337233868", "team": "OFFICE", "retailer": "923337239384", "bvs": "UR00000869", "telenor": "94.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 441, "so": "923337233868", "team": "OFFICE", "retailer": "923337216557", "bvs": "LM", "telenor": "27.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 442, "so": "923337233868", "team": "OFFICE", "retailer": "923347118760", "bvs": "LM", "telenor": "7.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 443, "so": "923337233868", "team": "OFFICE", "retailer": "923348769532", "bvs": "UR00000949", "telenor": "15.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 444, "so": "923337233868", "team": "OFFICE", "retailer": "923337219593", "bvs": "LM", "telenor": "15", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 445, "so": "923332541145", "team": "MANSOOR", "retailer": "923318010680", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 446, "so": "923318016726", "team": "IMAM BUX", "retailer": "923308591420", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 447, "so": "923332541145", "team": "MANSOOR", "retailer": "923378620593", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 448, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304852351", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 449, "so": "923337232282", "team": "FAIZAN1", "retailer": "923346371674", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 450, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312521373", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 451, "so": "923318016726", "team": "IMAM BUX", "retailer": "923366724038", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 452, "so": "923318016726", "team": "IMAM BUX", "retailer": "923367724127", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 453, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363629921", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 454, "so": "923337233868", "team": "OFFICE", "retailer": "923313893264", "bvs": "LM", "telenor": "1160", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 455, "so": "923337233868", "team": "OFFICE", "retailer": "923378626742", "bvs": "LM", "telenor": "152.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 456, "so": "923337233868", "team": "OFFICE", "retailer": "923368432146", "bvs": "New", "telenor": "3434", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 457, "so": "923337232282", "team": "FAIZAN1", "retailer": "923349362801", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 458, "so": "923337233868", "team": "OFFICE", "retailer": "923313210750", "bvs": "UR00002367", "telenor": "148.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 459, "so": "923337232282", "team": "FAIZAN1", "retailer": "923333699906", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 460, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337231438", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 461, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337254669", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 462, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337187825", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 463, "so": "923337233868", "team": "OFFICE", "retailer": "923350000532", "bvs": "New", "telenor": "71.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 464, "so": "923337232282", "team": "FAIZAN1", "retailer": "923350000818", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 465, "so": "923337233868", "team": "OFFICE", "retailer": "923353155255", "bvs": "UR00002597", "telenor": "12.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 466, "so": "923332541145", "team": "MANSOOR", "retailer": "923323960522", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 467, "so": "923332541145", "team": "MANSOOR", "retailer": "923323963282", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 468, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337210837", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 469, "so": "923337232282", "team": "FAIZAN1", "retailer": "923327768099", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 470, "so": "923337233868", "team": "OFFICE", "retailer": "923333983154", "bvs": "", "telenor": "497.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 471, "so": "923337233868", "team": "OFFICE", "retailer": "923322349248", "bvs": "", "telenor": "61.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 472, "so": "923337233868", "team": "OFFICE", "retailer": "923335958159", "bvs": "", "telenor": "60", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 473, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337240599", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 474, "so": "923332541145", "team": "MANSOOR", "retailer": "923320452623", "bvs": "UMDGHT0011", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 475, "so": "923332541145", "team": "MANSOOR", "retailer": "923323720477", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 476, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337274427", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 477, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337943903", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 478, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337943971", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 479, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363603662", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 480, "so": "923337233868", "team": "OFFICE", "retailer": "923322349248", "bvs": "", "telenor": "61.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 481, "so": "923337233868", "team": "OFFICE", "retailer": "92
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Retailer Data Entry Portal</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --warning: #d97706;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    background: #cbd5e1;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 25px rgba(0,0,0,0.15);
+  }
+  .header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    padding: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .sync-badge {
+    font-size: 11px;
+    background: rgba(255,255,255,0.2);
+    padding: 4px 8px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #4ade80;
+  }
+  .dot.offline { background: #fbbf24; }
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.13);
+    padding: 6px;
+    border-radius: 8px;
+  }
+  .stat-val { font-size: 16px; font-weight: 700; }
+  .stat-lbl { font-size: 10px; opacity: 0.9; text-transform: uppercase; }
+
+  .toolbar {
+    padding: 12px 14px 6px;
+    background: var(--bg);
+    position: sticky;
+    top: 102px;
+    z-index: 15;
+  }
+  .row-2 {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: white;
+    color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .list-container {
+    padding: 8px 14px 80px;
+    flex: 1;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 13px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    cursor: pointer;
+    transition: transform 0.1s;
+    border-left: 4px solid var(--warning);
+  }
+  .card.completed {
+    border-left-color: var(--success);
+  }
+  .card:active { transform: scale(0.99); }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .sr-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--primary);
+    background: #ccfbf1;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .team-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e40af;
+    background: #dbeafe;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .status-tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .status-pending { background: #fef3c7; color: #b45309; }
+  .status-done { background: #dcfce7; color: #15803d; }
+  .retailer-num {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+  .meta-row {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .filled-preview {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
+    color: #334155;
+    line-height: 1.45;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    gap: 8px;
+    z-index: 20;
+  }
+  .btn {
+    flex: 1;
+    padding: 11px;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-secondary { background: #e2e8f0; color: var(--text); }
+  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    display: none;
+    justify-content: center;
+    align-items: flex-end;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-radius: 18px 18px 0 0;
+    padding: 18px;
+    max-height: 92vh;
+    overflow-y: auto;
+    animation: slideUp 0.2s ease-out;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { margin: 0; font-size: 17px; }
+  .close-btn {
+    background: #f1f5f9;
+    border: none;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .form-group { margin-bottom: 12px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .readonly-box {
+    background: #f8fafc;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .info-banner {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 100;
+    display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast">Saved!</div>
+
+<div class="app-shell">
+  <div class="header">
+    <div class="header-top">
+      <h1>📋 Retailer Data Entry</h1>
+      <div class="sync-badge" onclick="openSetupModal()" style="cursor:pointer;">
+        <span class="dot offline" id="syncDot"></span>
+        <span id="syncText">Offline Mode</span>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-val" id="statTotal">531</div>
+        <div class="stat-lbl">Total</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statDone">0</div>
+        <div class="stat-lbl">Completed</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statPending">531</div>
+        <div class="stat-lbl">Pending</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="row-2">
+      <input type="text" id="searchInput" placeholder="🔍 Search Retailer, BVS, Name, CNIC..." oninput="renderList()">
+      <select id="workerSelect" style="max-width: 155px;" onchange="changeWorker()">
+        <option value="All">👥 All (531)</option>
+        <option value="RAZA">RAZA (140)</option>
+        <option value="IMAM BUX">IMAM BUX (137)</option>
+        <option value="MANSOOR">MANSOOR (106)</option>
+        <option value="OFFICE">OFFICE (101)</option>
+        <option value="FAIZAN1">FAIZAN1 (47)</option>
+      </select>
+    </div>
+    <div class="filter-pills">
+      <button class="pill active" onclick="setStatusFilter('all', this)">All Records</button>
+      <button class="pill" onclick="setStatusFilter('pending', this)">⏳ Pending</button>
+      <button class="pill" onclick="setStatusFilter('done', this)">✅ Completed</button>
+    </div>
+  </div>
+
+  <div class="list-container" id="listContainer"></div>
+
+  <div class="bottom-bar">
+    <button class="btn btn-outline" onclick="openSetupModal()">⚙️ Supabase</button>
+    <button class="btn btn-secondary" onclick="syncNow()">🔄 Refresh</button>
+    <button class="btn btn-primary" onclick="exportCSV()">📥 Export Excel</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Edit Record #1</h2>
+      <button class="close-btn" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <input type="hidden" id="editId">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+      <div>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">SO NUMBER</label>
+        <div class="readonly-box" id="viewSo"></div>
+      </div>
+      <div>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">RETAILER NUMBER</label>
+        <div class="readonly-box" id="viewRetailer"></div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>BVS User ID</label>
+      <input type="text" id="inpBvs" placeholder="e.g. UMFDHK0116">
+    </div>
+    <div class="form-group">
+      <label>TELENOR LOAD (Number)</label>
+      <input type="tel" id="inpTelenor" placeholder="e.g. 0345xxxxxxx">
+    </div>
+    <div class="form-group">
+      <label>Telenor BVS Imei</label>
+      <input type="text" id="inpTelenorImei" placeholder="Enter Telenor BVS IMEI">
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Uload Sale</label>
+        <input type="text" id="inpUloadSale" placeholder="e.g. 5000">
+      </div>
+      <div class="form-group">
+        <label>Telenor Load Sale</label>
+        <input type="text" id="inpTelenorSale" placeholder="e.g. 3000">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>NAME (Retailer Full Name)</label>
+      <input type="text" id="inpName" placeholder="Enter Full Name">
+    </div>
+    <div class="form-group">
+      <label>CNIC (13 Digits)</label>
+      <input type="tel" id="inpCnic" maxlength="15" placeholder="45102-xxxxxxx-x">
+    </div>
+    <div class="form-group">
+      <label>ADDRESS (Shop / Village / City)</label>
+      <input type="text" id="inpAddress" placeholder="Enter Complete Address">
+    </div>
+    <div class="form-group">
+      <label>Filled By (Worker Name)</label>
+      <select id="inpFilledBy">
+        <option value="RAZA">RAZA</option>
+        <option value="IMAM BUX">IMAM BUX</option>
+        <option value="MANSOOR">MANSOOR</option>
+        <option value="OFFICE">OFFICE</option>
+        <option value="FAIZAN1">FAIZAN1</option>
+        <option value="Admin">Admin</option>
+      </select>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <button class="btn btn-secondary" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRecord()">💾 Save Record</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="setupModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙️ Supabase Live Sync</h2>
+      <button class="close-btn" onclick="closeModal('setupModal')">&times;</button>
+    </div>
+    <div class="info-banner">
+      Frontend code mein sirf <b>Publishable / Anon Key</b> use karein (secret key kabhi browser code mein na likhein). Table name: <b>retailer_records</b>.
+    </div>
+    <div class="form-group">
+      <label>Supabase Project URL</label>
+      <input type="url" id="supabaseUrlInput" placeholder="https://egzvuuxxkhdukcxjapjv.supabase.co">
+    </div>
+    <div class="form-group">
+      <label>Supabase Publishable / Anon Key</label>
+      <input type="text" id="supabaseKeyInput" placeholder="Paste your publishable or anon key">
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button class="btn btn-primary" onclick="saveSupabaseConfig()">Save & Connect</button>
+      <button class="btn btn-outline" onclick="copySqlCode()">📋 Copy SQL Code</button>
+    </div>
+    <details style="font-size:12px; color:var(--muted);">
+      <summary style="cursor:pointer; font-weight:600; color:var(--text);">Supabase Connect Karne Ka Tarika</summary>
+      <ol style="padding-left:18px; line-height:1.5; margin-top:6px;">
+        <li>Supabase project mein <b>SQL Editor</b> kholein aur "Copy SQL Code" wala SQL run karein.</li>
+        <li><b>Project Settings &gt; API</b> se apni <b>Project URL</b> aur <b>Publishable / Anon</b> key copy karein.</li>
+        <li>Upar boxes mein paste karke <b>Save &amp; Connect</b> dabayein.</li>
+        <li>Koi bhi record save karne par wo <b>retailer_records</b> table mein online save ho jayega.</li>
+      </ol>
+    </details>
+  </div>
+</div>
+
+<script>
+const INITIAL_DATA = [{"id": 1, "so": "923313122833", "team": "RAZA", "retailer": "923312532633", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 2, "so": "923313122833", "team": "RAZA", "retailer": "923362374832", "bvs": "UMFDHK0034", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 3, "so": "923313122833", "team": "RAZA", "retailer": "923318017926", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 4, "so": "923337232282", "team": "FAIZAN1", "retailer": "923353265745", "bvs": "UMFDHK0201", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 5, "so": "923313122833", "team": "RAZA", "retailer": "923362115514", "bvs": "UMFDHK0271", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 6, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327846357", "bvs": "UMFDHK0116", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 7, "so": "923313122833", "team": "RAZA", "retailer": "923327846506", "bvs": "UMFDHK0172", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 8, "so": "923313122833", "team": "RAZA", "retailer": "923327846348", "bvs": "UMFDHK0164", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 9, "so": "923318016726", "team": "IMAM BUX", "retailer": "923300245703", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 10, "so": "923313122833", "team": "RAZA", "retailer": "923343742773", "bvs": "UMFDHK0323", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 11, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337106675", "bvs": "UMFDHK0032", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 12, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327844962", "bvs": "UMFSUK0853", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 13, "so": "923313122833", "team": "RAZA", "retailer": "923341338980", "bvs": "UMFDHK0127", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 14, "so": "923313122833", "team": "RAZA", "retailer": "923302747099", "bvs": "UMFDHK0235", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 15, "so": "923313122833", "team": "RAZA", "retailer": "923313425183", "bvs": "UDODHK0105", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 16, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936827", "bvs": "UMFDHK0169", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 17, "so": "923313122833", "team": "RAZA", "retailer": "923327845820", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 18, "so": "923313122833", "team": "RAZA", "retailer": "923341338045", "bvs": "UMFDHK0174", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 19, "so": "923332541145", "team": "MANSOOR", "retailer": "923363624603", "bvs": "UMFDHK0176", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 20, "so": "923332541145", "team": "MANSOOR", "retailer": "923312515292", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 21, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322589372", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 22, "so": "923337232282", "team": "FAIZAN1", "retailer": "923362043112", "bvs": "UMFDHK0276", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 23, "so": "923337232282", "team": "FAIZAN1", "retailer": "923311206133", "bvs": "UMFDHK0210", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 24, "so": "923313122833", "team": "RAZA", "retailer": "923313235138", "bvs": "UMFDHK0302", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 25, "so": "923313122833", "team": "RAZA", "retailer": "923362431131", "bvs": "UMFDHK0059", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 26, "so": "923337232282", "team": "FAIZAN1", "retailer": "923316244117", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 27, "so": "923313122833", "team": "RAZA", "retailer": "923362797261", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 28, "so": "923313122833", "team": "RAZA", "retailer": "923341339851", "bvs": "UMFDHK0128", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 29, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338871", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 30, "so": "923337233868", "team": "OFFICE", "retailer": "923350000515", "bvs": "UMFDHK0358", "telenor": "5.52", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 31, "so": "923313122833", "team": "RAZA", "retailer": "923323485101", "bvs": "UMFDHK0339", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 32, "so": "923318016726", "team": "IMAM BUX", "retailer": "923310337288", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 33, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323783457", "bvs": "UMFDHK0106", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 34, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312563073", "bvs": "UMFDHK0275", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 35, "so": "923332541145", "team": "MANSOOR", "retailer": "923313209147", "bvs": "UMFMPM0067", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 36, "so": "923313122833", "team": "RAZA", "retailer": "923312696875", "bvs": "UMFDHK0246", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 37, "so": "923313122833", "team": "RAZA", "retailer": "923313303704", "bvs": "UMFDHK0223", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 38, "so": "923332541145", "team": "MANSOOR", "retailer": "923327845030", "bvs": "UMFDHK0171", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 39, "so": "923337232282", "team": "FAIZAN1", "retailer": "923318249255", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 40, "so": "923313122833", "team": "RAZA", "retailer": "923311310189", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 41, "so": "923313122833", "team": "RAZA", "retailer": "923327844980", "bvs": "UMFDHK0071", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 42, "so": "923337232282", "team": "FAIZAN1", "retailer": "923341338274", "bvs": "UMFDHK0119", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 43, "so": "923337232282", "team": "FAIZAN1", "retailer": "923342569045", "bvs": "UMFDHK0320", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 44, "so": "923337232282", "team": "FAIZAN1", "retailer": "923363958267", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 45, "so": "923332541145", "team": "MANSOOR", "retailer": "923368923804", "bvs": "UMFDHK0220", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 46, "so": "923313122833", "team": "RAZA", "retailer": "923328283906", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 47, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532918", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 48, "so": "923313122833", "team": "RAZA", "retailer": "923362435287", "bvs": "UMFDHK0175", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 49, "so": "923337232282", "team": "FAIZAN1", "retailer": "923323783557", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 50, "so": "923337232282", "team": "FAIZAN1", "retailer": "923362780408", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 51, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338969", "bvs": "UMFDHK0122", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 52, "so": "923332541145", "team": "MANSOOR", "retailer": "923362780693", "bvs": "UMFDHK0250", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 53, "so": "923318016726", "team": "IMAM BUX", "retailer": "923368988440", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 54, "so": "923337232282", "team": "FAIZAN1", "retailer": "923311372376", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 55, "so": "923332541145", "team": "MANSOOR", "retailer": "923322664257", "bvs": "UMFDHK0137", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 56, "so": "923313122833", "team": "RAZA", "retailer": "923312712316", "bvs": "UMFDHK0198", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 57, "so": "923313122833", "team": "RAZA", "retailer": "923327846092", "bvs": "UMFSUK0647", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 58, "so": "923313122833", "team": "RAZA", "retailer": "923352744295", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 59, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370482", "bvs": "UMFMPM0043", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 60, "so": "923318016726", "team": "IMAM BUX", "retailer": "923358156920", "bvs": "UMFDHK0240", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 61, "so": "923337233868", "team": "OFFICE", "retailer": "923343297928", "bvs": "", "telenor": "11233.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 62, "so": "923332541145", "team": "MANSOOR", "retailer": "923316063353", "bvs": "UMFDHK0207", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 63, "so": "923318016726", "team": "IMAM BUX", "retailer": "923367241254", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 64, "so": "923332541145", "team": "MANSOOR", "retailer": "923363841429", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 65, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338248", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 66, "so": "923318016726", "team": "IMAM BUX", "retailer": "923328394754", "bvs": "UMFDHK0344", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 67, "so": "923337232282", "team": "FAIZAN1", "retailer": "923324220054", "bvs": "UR00004145", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 68, "so": "923332541145", "team": "MANSOOR", "retailer": "923304391970", "bvs": "UMFDHK0359", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 69, "so": "923313122833", "team": "RAZA", "retailer": "923342438000", "bvs": "UMFDHK0336", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 70, "so": "923318016726", "team": "IMAM BUX", "retailer": "923341338966", "bvs": "UMFDHK0097", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 71, "so": "923313122833", "team": "RAZA", "retailer": "923347956662", "bvs": "UMFDHK0328", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 72, "so": "923332541145", "team": "MANSOOR", "retailer": "923302427887", "bvs": "UMFDHK0199", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 73, "so": "923318016726", "team": "IMAM BUX", "retailer": "923354551962", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 74, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322590248", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 75, "so": "923332541145", "team": "MANSOOR", "retailer": "923322591556", "bvs": "UMFDHK0206", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 76, "so": "923332541145", "team": "MANSOOR", "retailer": "923342569693", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 77, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936650", "bvs": "UMFDHK0190", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 78, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322589771", "bvs": "UMFDHK0270", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 79, "so": "923313122833", "team": "RAZA", "retailer": "923362374845", "bvs": "UMFDHK0039", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 80, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362629484", "bvs": "UMFDHK0247", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 81, "so": "923337232282", "team": "FAIZAN1", "retailer": "923365333542", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 82, "so": "923313122833", "team": "RAZA", "retailer": "923322589836", "bvs": "UMFDHK0105", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 83, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318249059", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 84, "so": "923313122833", "team": "RAZA", "retailer": "923318016078", "bvs": "UMFDHK0254", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 85, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327846525", "bvs": "UMFDHK0294", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 86, "so": "923313122833", "team": "RAZA", "retailer": "923342827442", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 87, "so": "923337233868", "team": "OFFICE", "retailer": "923352235752", "bvs": "UMFDHK0338", "telenor": "9.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 88, "so": "923332541145", "team": "MANSOOR", "retailer": "923353849277", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 89, "so": "923313122833", "team": "RAZA", "retailer": "923313303697", "bvs": "UR00000790", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 90, "so": "923337232282", "team": "FAIZAN1", "retailer": "923379595401", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 91, "so": "923313122833", "team": "RAZA", "retailer": "923342157828", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 92, "so": "923313122833", "team": "RAZA", "retailer": "923322883154", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 93, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304208470", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 94, "so": "923332541145", "team": "MANSOOR", "retailer": "923312073279", "bvs": "UMFDHK0286", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 95, "so": "923318016726", "team": "IMAM BUX", "retailer": "923303811650", "bvs": "UMFDHK0297", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 96, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313638728", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 97, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312625138", "bvs": "UMFDHK0249", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 98, "so": "923332541145", "team": "MANSOOR", "retailer": "923343340746", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 99, "so": "923337232282", "team": "FAIZAN1", "retailer": "923379595351", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 100, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312514672", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 101, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532204", "bvs": "UMFDHK0293", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 102, "so": "923337232282", "team": "FAIZAN1", "retailer": "923357276472", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 103, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370468", "bvs": "UMFMPM0025", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 104, "so": "923318016726", "team": "IMAM BUX", "retailer": "923311340120", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 105, "so": "923318016726", "team": "IMAM BUX", "retailer": "923342499234", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 106, "so": "923318016726", "team": "IMAM BUX", "retailer": "923357567913", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 107, "so": "923318016726", "team": "IMAM BUX", "retailer": "923342156919", "bvs": "UMFDHK0200", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 108, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313138265", "bvs": "UMFDHK0010", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 109, "so": "923313122833", "team": "RAZA", "retailer": "923312562073", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 110, "so": "923332541145", "team": "MANSOOR", "retailer": "923379595394", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 111, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313201420", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 112, "so": "923313122833", "team": "RAZA", "retailer": "923314839663", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 113, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351339024", "bvs": "UMFDHK0123", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 114, "so": "923337232282", "team": "FAIZAN1", "retailer": "923353204527", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 115, "so": "923332541145", "team": "MANSOOR", "retailer": "923313085869", "bvs": "UMFGHT0111", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 116, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363764480", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 117, "so": "923332541145", "team": "MANSOOR", "retailer": "923312697542", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 118, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337258963", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 119, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312532263", "bvs": "UDODHK0140", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 120, "so": "923313122833", "team": "RAZA", "retailer": "923378675537", "bvs": "UMFDHK0373", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 121, "so": "923313122833", "team": "RAZA", "retailer": "923313303184", "bvs": "UMFDHK0231", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 122, "so": "923318016726", "team": "IMAM BUX", "retailer": "923303810735", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 123, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312872546", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 124, "so": "923332541145", "team": "MANSOOR", "retailer": "923362771597", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 125, "so": "923318016726", "team": "IMAM BUX", "retailer": "923328283924", "bvs": "UMFDHK0229", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 126, "so": "923332541145", "team": "MANSOOR", "retailer": "923362240774", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 127, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313080318", "bvs": "UMFDHK0117", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 128, "so": "923337232282", "team": "FAIZAN1", "retailer": "923317543398", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 129, "so": "923332541145", "team": "MANSOOR", "retailer": "923313708838", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 130, "so": "923313122833", "team": "RAZA", "retailer": "923328252960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 131, "so": "923332541145", "team": "MANSOOR", "retailer": "923317873409", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 132, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337264117", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 133, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363845733", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 134, "so": "923313122833", "team": "RAZA", "retailer": "923362374595", "bvs": "UMFSUK0234", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 135, "so": "923313122833", "team": "RAZA", "retailer": "923362069638", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 136, "so": "923313122833", "team": "RAZA", "retailer": "923358167465", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 137, "so": "923313122833", "team": "RAZA", "retailer": "923367552245", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 138, "so": "923337233868", "team": "OFFICE", "retailer": "923358003368", "bvs": "", "telenor": "4185.76", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 139, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322949503", "bvs": "UMFDHK0225", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 140, "so": "923332541145", "team": "MANSOOR", "retailer": "923361845582", "bvs": "UMFDHK0197", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 141, "so": "923332541145", "team": "MANSOOR", "retailer": "923322949266", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 142, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302938513", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 143, "so": "923332541145", "team": "MANSOOR", "retailer": "923313085941", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 144, "so": "923332541145", "team": "MANSOOR", "retailer": "923340362539", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 145, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318248536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 146, "so": "923313122833", "team": "RAZA", "retailer": "923313305360", "bvs": "UMFDHK0227", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 147, "so": "923313122833", "team": "RAZA", "retailer": "923353151740", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 148, "so": "923337232282", "team": "FAIZAN1", "retailer": "923313091511", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 149, "so": "923313122833", "team": "RAZA", "retailer": "923308362453", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 150, "so": "923313122833", "team": "RAZA", "retailer": "923311340069", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 151, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532282", "bvs": "UDODHK0138", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 152, "so": "923337233868", "team": "OFFICE", "retailer": "923350000514", "bvs": "UMFDHK0282", "telenor": "2138.21", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 153, "so": "923313122833", "team": "RAZA", "retailer": "923302427470", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 154, "so": "923313122833", "team": "RAZA", "retailer": "923327846082", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 155, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363955126", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 156, "so": "923332541145", "team": "MANSOOR", "retailer": "923312616935", "bvs": "UMFDHK0371", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 157, "so": "923332541145", "team": "MANSOOR", "retailer": "923304622947", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 158, "so": "923332541145", "team": "MANSOOR", "retailer": "923313318829", "bvs": "UMFDHK0216", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 159, "so": "923313122833", "team": "RAZA", "retailer": "923316244406", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 160, "so": "923318016726", "team": "IMAM BUX", "retailer": "923358758061", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 161, "so": "923337233868", "team": "OFFICE", "retailer": "923313130373", "bvs": "", "telenor": "1684.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 162, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322949335", "bvs": "UMFDHK0182", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 163, "so": "923313122833", "team": "RAZA", "retailer": "923313230859", "bvs": "UMFDHK0243", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 164, "so": "923332541145", "team": "MANSOOR", "retailer": "923312994879", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 165, "so": "923332541145", "team": "MANSOOR", "retailer": "923316299941", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 166, "so": "923332541145", "team": "MANSOOR", "retailer": "923345228723", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 167, "so": "923313122833", "team": "RAZA", "retailer": "923310325226", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 168, "so": "923318016726", "team": "IMAM BUX", "retailer": "923331626145", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 169, "so": "923313122833", "team": "RAZA", "retailer": "923312744128", "bvs": "UMFDHK0232", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 170, "so": "923332541145", "team": "MANSOOR", "retailer": "923322766936", "bvs": "UMFDHK0194", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 171, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209154", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 172, "so": "923313122833", "team": "RAZA", "retailer": "923341338259", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 173, "so": "923313122833", "team": "RAZA", "retailer": "923362077405", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 174, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302489067", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 175, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936796", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 176, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362374914", "bvs": "UMFDHK0041", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 177, "so": "923332541145", "team": "MANSOOR", "retailer": "923367079483", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 178, "so": "923313122833", "team": "RAZA", "retailer": "923327846358", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 179, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312532960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 180, "so": "923318016726", "team": "IMAM BUX", "retailer": "923310308560", "bvs": "UMFDHK0202", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 181, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322589852", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 182, "so": "923313122833", "team": "RAZA", "retailer": "923342744124", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 183, "so": "923313122833", "team": "RAZA", "retailer": "923319600441", "bvs": "UMFDHK0321", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 184, "so": "923332541145", "team": "MANSOOR", "retailer": "923342499213", "bvs": "UMFDHK0195", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 185, "so": "923313122833", "team": "RAZA", "retailer": "923308589365", "bvs": "UMFDHK0355", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 186, "so": "923337233868", "team": "OFFICE", "retailer": "923305055230", "bvs": "", "telenor": "2154", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 187, "so": "923313122833", "team": "RAZA", "retailer": "923302398824", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 188, "so": "923313122833", "team": "RAZA", "retailer": "923301822356", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 189, "so": "923332541145", "team": "MANSOOR", "retailer": "923304533053", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 190, "so": "923318016726", "team": "IMAM BUX", "retailer": "923322591737", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 191, "so": "923313122833", "team": "RAZA", "retailer": "923347667908", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 192, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337213656", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 193, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361391689", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 194, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363958921", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 195, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361133801", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 196, "so": "923313122833", "team": "RAZA", "retailer": "923322868157", "bvs": "UMFDHK0242", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 197, "so": "923313122833", "team": "RAZA", "retailer": "923337246686", "bvs": "UMFDHK0316", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 198, "so": "923313122833", "team": "RAZA", "retailer": "923337106397", "bvs": "UMFSUK0033", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 199, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362431242", "bvs": "UMFDHK0062", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 200, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313728262", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 201, "so": "923318016726", "team": "IMAM BUX", "retailer": "923331626027", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 202, "so": "923313122833", "team": "RAZA", "retailer": "923323088843", "bvs": "UMFDHK0115", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 203, "so": "923332541145", "team": "MANSOOR", "retailer": "923379595390", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 204, "so": "923332541145", "team": "MANSOOR", "retailer": "923353022016", "bvs": "UMFDHK0251", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 205, "so": "923332541145", "team": "MANSOOR", "retailer": "923353595531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 206, "so": "923332541145", "team": "MANSOOR", "retailer": "923366889850", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 207, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302747102", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 208, "so": "923332541145", "team": "MANSOOR", "retailer": "923316063391", "bvs": "UMFDHK0253", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 209, "so": "923313122833", "team": "RAZA", "retailer": "923362374578", "bvs": "UMFDHK0026", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 210, "so": "923332541145", "team": "MANSOOR", "retailer": "923353595580", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 211, "so": "923332541145", "team": "MANSOOR", "retailer": "923342525201", "bvs": "UMFDHK0301", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 212, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313110336", "bvs": "UMFDHK0087", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 213, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313110328", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 214, "so": "923313122833", "team": "RAZA", "retailer": "923327846365", "bvs": "UMFSUK0611", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 215, "so": "923313122833", "team": "RAZA", "retailer": "923357276560", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 216, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327844961", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 217, "so": "923313122833", "team": "RAZA", "retailer": "923337241851", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 218, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312548640", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 219, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337106681", "bvs": "UMFDHK0038", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 220, "so": "923318016726", "team": "IMAM BUX", "retailer": "923353176548", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 221, "so": "923332541145", "team": "MANSOOR", "retailer": "923316063487", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 222, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362780574", "bvs": "UMFDHK0230", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 223, "so": "923318016726", "team": "IMAM BUX", "retailer": "923350299103", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 224, "so": "923313122833", "team": "RAZA", "retailer": "923328252602", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 225, "so": "923332541145", "team": "MANSOOR", "retailer": "923316299943", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 226, "so": "923313122833", "team": "RAZA", "retailer": "923308073997", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 227, "so": "923337232282", "team": "FAIZAN1", "retailer": "923351331310", "bvs": "UMFDHK0155", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 228, "so": "923337232282", "team": "FAIZAN1", "retailer": "923335958859", "bvs": "UMFDHK0314", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 229, "so": "923313122833", "team": "RAZA", "retailer": "923313639522", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 230, "so": "923332541145", "team": "MANSOOR", "retailer": "923313130192", "bvs": "UMFDHK0006", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 231, "so": "923313122833", "team": "RAZA", "retailer": "923337106623", "bvs": "UMFDHK0023", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 232, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337106102", "bvs": "UMFDHK0001", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 233, "so": "923313122833", "team": "RAZA", "retailer": "923303458627", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 234, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323936733", "bvs": "UMFDHK0183", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 235, "so": "923313122833", "team": "RAZA", "retailer": "923308568225", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 236, "so": "923313122833", "team": "RAZA", "retailer": "923313638921", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 237, "so": "923313122833", "team": "RAZA", "retailer": "923323710530", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 238, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363995369", "bvs": "UMFDHK0326", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 239, "so": "923313122833", "team": "RAZA", "retailer": "923312564828", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 240, "so": "923318016726", "team": "IMAM BUX", "retailer": "923311208508", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 241, "so": "923332541145", "team": "MANSOOR", "retailer": "923322454291", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 242, "so": "923318016726", "team": "IMAM BUX", "retailer": "923336398784", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 243, "so": "923332541145", "team": "MANSOOR", "retailer": "923308724324", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 244, "so": "923313122833", "team": "RAZA", "retailer": "923353866996", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 245, "so": "923313122833", "team": "RAZA", "retailer": "923379595391", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 246, "so": "923332541145", "team": "MANSOOR", "retailer": "923342439412", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 247, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323581293", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 248, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209105", "bvs": "UMFDHK0272", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 249, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337106514", "bvs": "UMFDHK0020", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 250, "so": "923337233868", "team": "OFFICE", "retailer": "923361392048", "bvs": "UMFDHK0369", "telenor": "30.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 251, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362435138", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 252, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323936641", "bvs": "UMFDHK0132", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 253, "so": "923337233868", "team": "OFFICE", "retailer": "923367666468", "bvs": "UMFDHK0352", "telenor": "467.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 254, "so": "923337233868", "team": "OFFICE", "retailer": "923337218125", "bvs": "", "telenor": "53.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 255, "so": "923313122833", "team": "RAZA", "retailer": "923362431148", "bvs": "UMFDHK0060", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 256, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337227832", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 257, "so": "923337233868", "team": "OFFICE", "retailer": "923313209265", "bvs": "UMFDEH0001", "telenor": "54.81", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 258, "so": "923313122833", "team": "RAZA", "retailer": "923322949227", "bvs": "UMFDHK0130", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 259, "so": "923337233868", "team": "OFFICE", "retailer": "923312065979", "bvs": "UMFDHK0345", "telenor": "30.52", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 260, "so": "923337232282", "team": "FAIZAN1", "retailer": "923357783937", "bvs": "UMFDHK0353", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 261, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302643437", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 262, "so": "923318016726", "team": "IMAM BUX", "retailer": "923303919396", "bvs": "UMFDHK0370", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 263, "so": "923332541145", "team": "MANSOOR", "retailer": "923365333468", "bvs": "UMFDHK0325", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 264, "so": "923313122833", "team": "RAZA", "retailer": "923357486933", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 265, "so": "923337233868", "team": "OFFICE", "retailer": "923378566668", "bvs": "UMFDHK0360", "telenor": "37.14", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 266, "so": "923313122833", "team": "RAZA", "retailer": "923323461571", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 267, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327245938", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 268, "so": "923313122833", "team": "RAZA", "retailer": "923317276484", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 269, "so": "923318016726", "team": "IMAM BUX", "retailer": "923366089264", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 270, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209103", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 271, "so": "923337233868", "team": "OFFICE", "retailer": "923362374591", "bvs": "UMFSUK0230", "telenor": "82.97", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 272, "so": "923337233868", "team": "OFFICE", "retailer": "923337249214", "bvs": "UMFDHK0222", "telenor": "16.54", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 273, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318017335", "bvs": "UMFDHK0261", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 274, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323115991", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 275, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209151", "bvs": "UMFDHK0120", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 276, "so": "923337233868", "team": "OFFICE", "retailer": "923337242776", "bvs": "UMFDHK0361", "telenor": "1045.27", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 277, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361392353", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 278, "so": "923332541145", "team": "MANSOOR", "retailer": "923313209140", "bvs": "UMFDHK0269", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 279, "so": "923313122833", "team": "RAZA", "retailer": "923302641691", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 280, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304852362", "bvs": "UMFDHK0356", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 281, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337246846", "bvs": "UMFDHK0374", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 282, "so": "923337233868", "team": "OFFICE", "retailer": "923337190487", "bvs": "UMFDHK0357", "telenor": "16.39", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 283, "so": "923337233868", "team": "OFFICE", "retailer": "923337243049", "bvs": "UMFDHK0354", "telenor": "85.62", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 284, "so": "923337233868", "team": "OFFICE", "retailer": "923361118718", "bvs": "UR00000626", "telenor": "20", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 285, "so": "923337233868", "team": "OFFICE", "retailer": "923337238321", "bvs": "UMFDHK0368", "telenor": "392.05", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 286, "so": "923332541145", "team": "MANSOOR", "retailer": "923342987620", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 287, "so": "923332541145", "team": "MANSOOR", "retailer": "923345227954", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 288, "so": "923313122833", "team": "RAZA", "retailer": "923302427626", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 289, "so": "923337232282", "team": "FAIZAN1", "retailer": "923305920714", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 290, "so": "923313122833", "team": "RAZA", "retailer": "923310337285", "bvs": "UMFDHK0205", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 291, "so": "923313122833", "team": "RAZA", "retailer": "923313209241", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 292, "so": "923313122833", "team": "RAZA", "retailer": "923313825368", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 293, "so": "923313122833", "team": "RAZA", "retailer": "923320406622", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 294, "so": "923313122833", "team": "RAZA", "retailer": "923322589945", "bvs": "UMFDHK0069", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 295, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337231864", "bvs": "UMFDHK0341", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 296, "so": "923313122833", "team": "RAZA", "retailer": "923347992916", "bvs": "UMFDHK0362", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 297, "so": "923313122833", "team": "RAZA", "retailer": "923354709971", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 298, "so": "923313122833", "team": "RAZA", "retailer": "923379397586", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 299, "so": "923313122833", "team": "RAZA", "retailer": "923341337210", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 300, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363713677", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 301, "so": "923337233868", "team": "OFFICE", "retailer": "923304209487", "bvs": "", "telenor": "54.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 302, "so": "923337233868", "team": "OFFICE", "retailer": "923307672379", "bvs": "", "telenor": "267.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 303, "so": "923337232282", "team": "FAIZAN1", "retailer": "923312951362", "bvs": "UMFDHK0312", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 304, "so": "923337232282", "team": "FAIZAN1", "retailer": "923323925811", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 305, "so": "923337233868", "team": "OFFICE", "retailer": "923327444439", "bvs": "UMFDHK0364", "telenor": "72.27", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 306, "so": "923337233868", "team": "OFFICE", "retailer": "923337216405", "bvs": "", "telenor": "324", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 307, "so": "923337233868", "team": "OFFICE", "retailer": "923337219628", "bvs": "", "telenor": "92.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 308, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337273944", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 309, "so": "923337233868", "team": "OFFICE", "retailer": "923372594632", "bvs": "", "telenor": "39.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 310, "so": "923337233868", "team": "OFFICE", "retailer": "923372594636", "bvs": "", "telenor": "721.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 311, "so": "923337233868", "team": "OFFICE", "retailer": "923377672208", "bvs": "UMFDHK0365", "telenor": "120.05", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 312, "so": "923332541145", "team": "MANSOOR", "retailer": "923308889955", "bvs": "UMFDHK0327", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 313, "so": "923332541145", "team": "MANSOOR", "retailer": "923309715539", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 314, "so": "923332541145", "team": "MANSOOR", "retailer": "923313085929", "bvs": "UMFGHT0125", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 315, "so": "923332541145", "team": "MANSOOR", "retailer": "923314839987", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 316, "so": "923332541145", "team": "MANSOOR", "retailer": "923361393961", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 317, "so": "923313122833", "team": "RAZA", "retailer": "923337106057", "bvs": "UMFDHK0012", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 318, "so": "923313122833", "team": "RAZA", "retailer": "923341385984", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 319, "so": "923318016726", "team": "IMAM BUX", "retailer": "923302427494", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 320, "so": "923318016726", "team": "IMAM BUX", "retailer": "923333636436", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 321, "so": "923337232282", "team": "FAIZAN1", "retailer": "923307644440", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 322, "so": "923337233868", "team": "OFFICE", "retailer": "923320303189", "bvs": "", "telenor": "165.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 323, "so": "923337233868", "team": "OFFICE", "retailer": "923337246997", "bvs": "", "telenor": "374.61", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 324, "so": "923337233868", "team": "OFFICE", "retailer": "923342987003", "bvs": "UMFDHK0350", "telenor": "446.65", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 325, "so": "923337232282", "team": "FAIZAN1", "retailer": "923359555514", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 326, "so": "923337233868", "team": "OFFICE", "retailer": "923363191610", "bvs": "UMFDHK0375", "telenor": "1.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 327, "so": "923337233868", "team": "OFFICE", "retailer": "923304301973", "bvs": "", "telenor": "33.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 328, "so": "923337233868", "team": "OFFICE", "retailer": "923337215341", "bvs": "", "telenor": "39.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 329, "so": "923337233868", "team": "OFFICE", "retailer": "923337218021", "bvs": "", "telenor": "77", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 330, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370476", "bvs": "UMFMPM0033", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 331, "so": "923337233868", "team": "OFFICE", "retailer": "923317276123", "bvs": "", "telenor": "86", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 332, "so": "923337233868", "team": "OFFICE", "retailer": "923337179123", "bvs": "UMFDHK0367", "telenor": "51.55", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 333, "so": "923337233868", "team": "OFFICE", "retailer": "923337215142", "bvs": "", "telenor": "415.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 334, "so": "923337233868", "team": "OFFICE", "retailer": "923361394153", "bvs": "UMFDHK0366", "telenor": "246.8", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 335, "so": "923313122833", "team": "RAZA", "retailer": "923323169629", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 336, "so": "923313122833", "team": "RAZA", "retailer": "923303838151", "bvs": "UMFDHK0284", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 337, "so": "923337233868", "team": "OFFICE", "retailer": "923337241860", "bvs": "", "telenor": "1933.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 338, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318016134", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 339, "so": "923332541145", "team": "MANSOOR", "retailer": "923302337136", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 340, "so": "923332541145", "team": "MANSOOR", "retailer": "923302502536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 341, "so": "923332541145", "team": "MANSOOR", "retailer": "923309715532", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 342, "so": "923332541145", "team": "MANSOOR", "retailer": "923311381561", "bvs": "UMFDHK0337", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 343, "so": "923332541145", "team": "MANSOOR", "retailer": "923312073693", "bvs": "UMFDHK0285", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 344, "so": "923332541145", "team": "MANSOOR", "retailer": "923312532813", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 345, "so": "923332541145", "team": "MANSOOR", "retailer": "923312744342", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 346, "so": "923332541145", "team": "MANSOOR", "retailer": "923313138177", "bvs": "UMFMPM0011", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 347, "so": "923332541145", "team": "MANSOOR", "retailer": "923313838151", "bvs": "UMFDHK0281", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 348, "so": "923332541145", "team": "MANSOOR", "retailer": "923317899368", "bvs": "UDODHK0122", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 349, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936578", "bvs": "UMFDHK0168", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 350, "so": "923332541145", "team": "MANSOOR", "retailer": "923334748893", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 351, "so": "923332541145", "team": "MANSOOR", "retailer": "923337106132", "bvs": "UMFMPM0017", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 352, "so": "923332541145", "team": "MANSOOR", "retailer": "923337106406", "bvs": "UMFMPM0004", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 353, "so": "923332541145", "team": "MANSOOR", "retailer": "923337274498", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 354, "so": "923332541145", "team": "MANSOOR", "retailer": "923342499230", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 355, "so": "923332541145", "team": "MANSOOR", "retailer": "923342569675", "bvs": "UMFDHK0332", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 356, "so": "923332541145", "team": "MANSOOR", "retailer": "923344211531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 357, "so": "923332541145", "team": "MANSOOR", "retailer": "923350304685", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 358, "so": "923332541145", "team": "MANSOOR", "retailer": "923353794324", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 359, "so": "923332541145", "team": "MANSOOR", "retailer": "923360313195", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 360, "so": "923332541145", "team": "MANSOOR", "retailer": "923362370481", "bvs": "UMFMPM0038", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 361, "so": "923332541145", "team": "MANSOOR", "retailer": "923362780409", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 362, "so": "923332541145", "team": "MANSOOR", "retailer": "923379595389", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 363, "so": "923313122833", "team": "RAZA", "retailer": "923302336453", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 364, "so": "923313122833", "team": "RAZA", "retailer": "923302427507", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 365, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304932572", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 366, "so": "923313122833", "team": "RAZA", "retailer": "923308246712", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 367, "so": "923313122833", "team": "RAZA", "retailer": "923308566745", "bvs": "UMFDHK0299", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 368, "so": "923313122833", "team": "RAZA", "retailer": "923312532768", "bvs": "UDODHK0134", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 369, "so": "923337233868", "team": "OFFICE", "retailer": "923312632861", "bvs": "", "telenor": "5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 370, "so": "923313122833", "team": "RAZA", "retailer": "923312565480", "bvs": "UDODHK0133", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 371, "so": "923313122833", "team": "RAZA", "retailer": "923313130387", "bvs": "UMFDHK0102", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 372, "so": "923313122833", "team": "RAZA", "retailer": "923313302532", "bvs": "UMFDHK0255", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 373, "so": "923313122833", "team": "RAZA", "retailer": "923317672000", "bvs": "UDODHK0142", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 374, "so": "923313122833", "team": "RAZA", "retailer": "923322467336", "bvs": "UMFDHK0310", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 375, "so": "923313122833", "team": "RAZA", "retailer": "923322949722", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 376, "so": "923313122833", "team": "RAZA", "retailer": "923323042950", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 377, "so": "923313122833", "team": "RAZA", "retailer": "923323947634", "bvs": "UMFDHK0342", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 378, "so": "923313122833", "team": "RAZA", "retailer": "923327846261", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 379, "so": "923313122833", "team": "RAZA", "retailer": "923332049868", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 380, "so": "923313122833", "team": "RAZA", "retailer": "923333820620", "bvs": "UMFDHK0329", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 381, "so": "923313122833", "team": "RAZA", "retailer": "923341023243", "bvs": "UMFDHK0300", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 382, "so": "923313122833", "team": "RAZA", "retailer": "923341333853", "bvs": "UMFDHK0305", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 383, "so": "923313122833", "team": "RAZA", "retailer": "923342986865", "bvs": "UMFDHK0318", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 384, "so": "923313122833", "team": "RAZA", "retailer": "923344671775", "bvs": "UMFDHK0340", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 385, "so": "923313122833", "team": "RAZA", "retailer": "923346370856", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 386, "so": "923313122833", "team": "RAZA", "retailer": "923346371658", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 387, "so": "923313122833", "team": "RAZA", "retailer": "923354709943", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 388, "so": "923313122833", "team": "RAZA", "retailer": "923361292922", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 389, "so": "923313122833", "team": "RAZA", "retailer": "923361393960", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 390, "so": "923313122833", "team": "RAZA", "retailer": "923362444908", "bvs": "UMFDHK0311", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 391, "so": "923313122833", "team": "RAZA", "retailer": "923363253199", "bvs": "UMFDHK0245", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 392, "so": "923313122833", "team": "RAZA", "retailer": "923362780402", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 393, "so": "923313122833", "team": "RAZA", "retailer": "923363840925", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 394, "so": "923313122833", "team": "RAZA", "retailer": "923363844854", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 395, "so": "923313122833", "team": "RAZA", "retailer": "923363958289", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 396, "so": "923313122833", "team": "RAZA", "retailer": "923366965184", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 397, "so": "923313122833", "team": "RAZA", "retailer": "923363846051", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 398, "so": "923313122833", "team": "RAZA", "retailer": "923379595359", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 399, "so": "923318016726", "team": "IMAM BUX", "retailer": "923309715536", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 400, "so": "923318016726", "team": "IMAM BUX", "retailer": "923311340125", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 401, "so": "923313122833", "team": "RAZA", "retailer": "923312564563", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 402, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312548152", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 403, "so": "923318016726", "team": "IMAM BUX", "retailer": "923313209104", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 404, "so": "923318016726", "team": "IMAM BUX", "retailer": "923314839714", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 405, "so": "923318016726", "team": "IMAM BUX", "retailer": "923317899355", "bvs": "UDODHK0119", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 406, "so": "923318016726", "team": "IMAM BUX", "retailer": "923318018482", "bvs": "UMFDHK0268", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 407, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323348386", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 408, "so": "923318016726", "team": "IMAM BUX", "retailer": "923323485865", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 409, "so": "923318016726", "team": "IMAM BUX", "retailer": "923332850362", "bvs": "UDODHK0102", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 410, "so": "923318016726", "team": "IMAM BUX", "retailer": "923339832500", "bvs": "UMFDHK0333", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 411, "so": "923318016726", "team": "IMAM BUX", "retailer": "923344807716", "bvs": "UMFDHK0348", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 412, "so": "923318016726", "team": "IMAM BUX", "retailer": "923347993531", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 413, "so": "923318016726", "team": "IMAM BUX", "retailer": "923353730459", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 414, "so": "923318016726", "team": "IMAM BUX", "retailer": "923358156509", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 415, "so": "923318016726", "team": "IMAM BUX", "retailer": "923361133107", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 416, "so": "923337233868", "team": "OFFICE", "retailer": "923361395058", "bvs": "UMFDHK0372", "telenor": "58.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 417, "so": "923318016726", "team": "IMAM BUX", "retailer": "923362042756", "bvs": "UMFDHK0287", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 418, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363257660", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 419, "so": "923337233868", "team": "OFFICE", "retailer": "923312646672", "bvs": "", "telenor": "0", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 420, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363629930", "bvs": "UMFDHK0267", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 421, "so": "923337233868", "team": "OFFICE", "retailer": "923313195627", "bvs": "UMFDHK0322", "telenor": "265.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 422, "so": "923337232282", "team": "FAIZAN1", "retailer": "923339601279", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 423, "so": "923337233868", "team": "OFFICE", "retailer": "923343298065", "bvs": "UMFDHK0298", "telenor": "74.39", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 424, "so": "923337233868", "team": "OFFICE", "retailer": "923337619693", "bvs": "", "telenor": "15", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 425, "so": "923337233868", "team": "OFFICE", "retailer": "923368988500", "bvs": "UMFDHK0306", "telenor": "71.15", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 426, "so": "923337233868", "team": "OFFICE", "retailer": "923343701455", "bvs": "UMFDHK0334", "telenor": "31.17", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 427, "so": "923337233868", "team": "OFFICE", "retailer": "923369242686", "bvs": "UMFDHK0324", "telenor": "10.79", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 428, "so": "923337233868", "team": "OFFICE", "retailer": "923341338285", "bvs": "", "telenor": "436", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 429, "so": "923332541145", "team": "MANSOOR", "retailer": "923353595604", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 430, "so": "923337233868", "team": "OFFICE", "retailer": "923304204424", "bvs": "2LM", "telenor": "217", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 431, "so": "923337233868", "team": "OFFICE", "retailer": "923308692399", "bvs": "2LM", "telenor": "228.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 432, "so": "923337233868", "team": "OFFICE", "retailer": "923308695908", "bvs": "2LM", "telenor": "58.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 433, "so": "923337233868", "team": "OFFICE", "retailer": "923308696058", "bvs": "2LM", "telenor": "16", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 434, "so": "923337233868", "team": "OFFICE", "retailer": "923321849405", "bvs": "2LM", "telenor": "85.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 435, "so": "923332541145", "team": "MANSOOR", "retailer": "923308766278", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 436, "so": "923318016726", "team": "IMAM BUX", "retailer": "923321840732", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 437, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351689334", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 438, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351689656", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 439, "so": "923318016726", "team": "IMAM BUX", "retailer": "923351689683", "bvs": "2LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 440, "so": "923337233868", "team": "OFFICE", "retailer": "923337239384", "bvs": "UR00000869", "telenor": "94.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 441, "so": "923337233868", "team": "OFFICE", "retailer": "923337216557", "bvs": "LM", "telenor": "27.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 442, "so": "923337233868", "team": "OFFICE", "retailer": "923347118760", "bvs": "LM", "telenor": "7.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 443, "so": "923337233868", "team": "OFFICE", "retailer": "923348769532", "bvs": "UR00000949", "telenor": "15.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 444, "so": "923337233868", "team": "OFFICE", "retailer": "923337219593", "bvs": "LM", "telenor": "15", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 445, "so": "923332541145", "team": "MANSOOR", "retailer": "923318010680", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 446, "so": "923318016726", "team": "IMAM BUX", "retailer": "923308591420", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 447, "so": "923332541145", "team": "MANSOOR", "retailer": "923378620593", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 448, "so": "923318016726", "team": "IMAM BUX", "retailer": "923304852351", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 449, "so": "923337232282", "team": "FAIZAN1", "retailer": "923346371674", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 450, "so": "923318016726", "team": "IMAM BUX", "retailer": "923312521373", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 451, "so": "923318016726", "team": "IMAM BUX", "retailer": "923366724038", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 452, "so": "923318016726", "team": "IMAM BUX", "retailer": "923367724127", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 453, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363629921", "bvs": "LM", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 454, "so": "923337233868", "team": "OFFICE", "retailer": "923313893264", "bvs": "LM", "telenor": "1160", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 455, "so": "923337233868", "team": "OFFICE", "retailer": "923378626742", "bvs": "LM", "telenor": "152.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 456, "so": "923337233868", "team": "OFFICE", "retailer": "923368432146", "bvs": "New", "telenor": "3434", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 457, "so": "923337232282", "team": "FAIZAN1", "retailer": "923349362801", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 458, "so": "923337233868", "team": "OFFICE", "retailer": "923313210750", "bvs": "UR00002367", "telenor": "148.75", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 459, "so": "923337232282", "team": "FAIZAN1", "retailer": "923333699906", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 460, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337231438", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 461, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337254669", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 462, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337187825", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 463, "so": "923337233868", "team": "OFFICE", "retailer": "923350000532", "bvs": "New", "telenor": "71.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 464, "so": "923337232282", "team": "FAIZAN1", "retailer": "923350000818", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 465, "so": "923337233868", "team": "OFFICE", "retailer": "923353155255", "bvs": "UR00002597", "telenor": "12.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 466, "so": "923332541145", "team": "MANSOOR", "retailer": "923323960522", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 467, "so": "923332541145", "team": "MANSOOR", "retailer": "923323963282", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 468, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337210837", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 469, "so": "923337232282", "team": "FAIZAN1", "retailer": "923327768099", "bvs": "New", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 470, "so": "923337233868", "team": "OFFICE", "retailer": "923333983154", "bvs": "", "telenor": "497.5", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 471, "so": "923337233868", "team": "OFFICE", "retailer": "923322349248", "bvs": "", "telenor": "61.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 472, "so": "923337233868", "team": "OFFICE", "retailer": "923335958159", "bvs": "", "telenor": "60", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 473, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337240599", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 474, "so": "923332541145", "team": "MANSOOR", "retailer": "923320452623", "bvs": "UMDGHT0011", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 475, "so": "923332541145", "team": "MANSOOR", "retailer": "923323720477", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 476, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337274427", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 477, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337943903", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 478, "so": "923318016726", "team": "IMAM BUX", "retailer": "923337943971", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 479, "so": "923318016726", "team": "IMAM BUX", "retailer": "923363603662", "bvs": "", "telenor": "", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 480, "so": "923337233868", "team": "OFFICE", "retailer": "923322349248", "bvs": "", "telenor": "61.25", "name": "", "cnic": "", "address": "", "filledBy": ""}, {"id": 481, "so": "923337233868", "team": "OFFICE", "retailer": "92
