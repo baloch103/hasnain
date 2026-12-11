@@ -317,7 +317,7 @@
       <h1>📋 Retailer Data Entry</h1>
       <div class="sync-badge" onclick="openSetupModal()" style="cursor:pointer;">
         <span class="dot" id="syncDot"></span>
-        <span id="syncText">Local Mode (Setup Live)</span>
+        <span id="syncText">Live Cloud Connected</span>
       </div>
     </div>
     <div class="stats-bar">
@@ -479,7 +479,12 @@ function init() {
     records = JSON.parse(JSON.stringify(INITIAL_DATA));
   }
 
-  const url = localStorage.getItem(URL_KEY);
+  const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzTOwQDMZDVOAWpIOwZ_B7LWLbzsSAn5cq0J7RYPpQ3PhdZLhIh4fcuyk28U/exec';
+  let url = localStorage.getItem(URL_KEY);
+  if (!url && DEFAULT_SCRIPT_URL) {
+    url = DEFAULT_SCRIPT_URL;
+    localStorage.setItem(URL_KEY, url);
+  }
   if (url) {
     document.getElementById('scriptUrlInput').value = url;
     updateSyncBadge(true);
