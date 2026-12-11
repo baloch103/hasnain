@@ -178,7 +178,7 @@
   }
 
   function isCompleted(row) {
-    return row.name.trim() !== "" && row.cnic.trim() !== "" && row.address.trim() !== "";
+    return (row.name || "").trim() !== "" && (row.cnic || "").trim() !== "" && (row.address || "").trim() !== "";
   }
 
   function renderList() {
@@ -194,10 +194,10 @@
       if (filter === "done" && !done) return false;
       if (query) {
         return (
-          r.retailer.toLowerCase().includes(query) ||
-          r.bvsId.toLowerCase().includes(query) ||
-          r.name.toLowerCase().includes(query) ||
-          r.so.toLowerCase().includes(query)
+          (r.retailer || "").toLowerCase().includes(query) ||
+          (r.bvsId || "").toLowerCase().includes(query) ||
+          (r.name || "").toLowerCase().includes(query) ||
+          (r.so || "").toLowerCase().includes(query)
         );
       }
       return true;
@@ -215,8 +215,8 @@
           class="bg-white rounded-xl p-3.5 border ${done ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} shadow-sm active:scale-[0.99] transition cursor-pointer">
           <div class="flex justify-between items-start">
             <div>
-              <span class="text-[11px] font-semibold text-slate-400">Row #${r.rowNumber} • SO: ${r.so}</span>
-              <h3 class="text-sm font-bold text-slate-800 mt-0.5">${r.retailer}</h3>
+              <span class="text-[11px] font-semibold text-slate-400">Row #${r.rowNumber} • SO: ${r.so || '—'}</span>
+              <h3 class="text-sm font-bold text-slate-800 mt-0.5">${r.retailer || '—'}</h3>
             </div>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
               ${done ? 'Completed' : 'Pending'}
@@ -238,14 +238,14 @@
 
     document.getElementById("rowNumber").value = row.rowNumber;
     document.getElementById("modalSub").textContent = `${sheetSelect.value} — Row #${row.rowNumber}`;
-    document.getElementById("viewSo").textContent = row.so;
-    document.getElementById("viewRetailer").textContent = row.retailer;
-    document.getElementById("bvsId").value = row.bvsId;
-    document.getElementById("telenorLoad").value = row.telenorLoad;
-    document.getElementById("imei").value = row.imei;
-    document.getElementById("name").value = row.name;
-    document.getElementById("cnic").value = row.cnic;
-    document.getElementById("address").value = row.address;
+    document.getElementById("viewSo").textContent = row.so || "—";
+    document.getElementById("viewRetailer").textContent = row.retailer || "—";
+    document.getElementById("bvsId").value = row.bvsId || "";
+    document.getElementById("telenorLoad").value = row.telenorLoad || "";
+    document.getElementById("imei").value = row.imei || "";
+    document.getElementById("name").value = row.name || "";
+    document.getElementById("cnic").value = row.cnic || "";
+    document.getElementById("address").value = row.address || "";
 
     const modal = document.getElementById("editModal");
     modal.classList.remove("hidden");
@@ -282,7 +282,6 @@
       });
       const json = await res.json();
       if (json.status === "success") {
-        // Update local cache immediately
         const idx = allRows.findIndex(r => r.rowNumber === Number(payload.rowNumber));
         if (idx !== -1) {
           Object.assign(allRows[idx], payload);
