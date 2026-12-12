@@ -485,6 +485,8 @@ const STORAGE_KEY = 'imam_retailer_data_v2';
 const PENDING_KEY = 'imam_pending_sync_v1';
 const SB_URL_KEY = 'imam_supabase_url';
 const SB_KEY_KEY = 'imam_supabase_key';
+const DEFAULT_SB_URL = 'https://egzvuuxxkhdukcxjapjv.supabase.co';
+const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnenZ1dXh4a2hkdWtjeGphcGp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Nzg0NzcsImV4cCI6MjExMjU1NDQ3N30.ntDpPwzDfJebTdYXbYYSxdtW3eON7GXs3ffF6Pkufqc';
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -515,8 +517,8 @@ function init() {
     records = JSON.parse(JSON.stringify(INITIAL_DATA));
   }
 
-  const sbUrl = localStorage.getItem(SB_URL_KEY);
-  const sbKey = localStorage.getItem(SB_KEY_KEY);
+  const sbUrl = localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL;
+  const sbKey = localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY;
   if (sbUrl) document.getElementById('sbUrlInput').value = sbUrl;
   if (sbKey) document.getElementById('sbKeyInput').value = sbKey;
 
@@ -541,8 +543,8 @@ function init() {
 function updateSyncBadge() {
   const dot = document.getElementById('syncDot');
   const text = document.getElementById('syncText');
-  const sbUrl = localStorage.getItem(SB_URL_KEY);
-  const sbKey = localStorage.getItem(SB_KEY_KEY);
+  const sbUrl = localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL;
+  const sbKey = localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY;
   const pending = getPendingIds().length;
 
   if (!sbUrl || !sbKey) {
@@ -697,8 +699,8 @@ function fromSupabaseRow(row) {
 }
 
 async function upsertToSupabase(recordList) {
-  const sbUrl = localStorage.getItem(SB_URL_KEY);
-  const sbKey = localStorage.getItem(SB_KEY_KEY);
+  const sbUrl = localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL;
+  const sbKey = localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY;
   if (!sbUrl || !sbKey || !navigator.onLine) return false;
 
   const res = await fetch(`${sbUrl.replace(/\/$/, '')}/rest/v1/retailers`, {
@@ -768,8 +770,8 @@ async function syncPendingToCloud() {
 }
 
 async function syncFromCloud() {
-  const sbUrl = localStorage.getItem(SB_URL_KEY);
-  const sbKey = localStorage.getItem(SB_KEY_KEY);
+  const sbUrl = localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL;
+  const sbKey = localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY;
   if (!sbUrl || !sbKey || !navigator.onLine) return;
 
   try {
