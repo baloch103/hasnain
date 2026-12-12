@@ -698,22 +698,37 @@ function fromSupabaseRow(row) {
   };
 }
 
+let lastSyncError = '';
+
 async function upsertToSupabase(recordList) {
-  const sbUrl = localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL;
-  const sbKey = localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY;
+  const sbUrl = (localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL).trim().replace(/\/$/, '');
+  const sbKey = (localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY).trim();
   if (!sbUrl || !sbKey || !navigator.onLine) return false;
 
-  const res = await fetch(`${sbUrl.replace(/\/$/, '')}/rest/v1/retailers`, {
-    method: 'POST',
-    headers: {
-      'apikey': sbKey,
-      'Authorization': `Bearer ${sbKey}`,
-      'Content-Type': 'application/json',
-      'Prefer': 'resolution=merge-duplicates'
-    },
-    body: JSON.stringify(recordList.map(toSupabaseRow))
-  });
-  return res.ok;
+  try {
+    const res = await fetch(`${sbUrl}/rest/v1/retailers?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        'apikey': sbKey,
+        'Authorization': `Bearer ${sbKey}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify(recordList.map(toSupabaseRow))
+    });
+    if (!res.ok) {
+      const errTxt = await res.text();
+      lastSyncError = `Error ${res.status}: ${errTxt}`;
+      console.error('Supabase Upsert Error:', lastSyncError);
+      return false;
+    }
+    lastSyncError = '';
+    return true;
+  } catch (err) {
+    lastSyncError = err.message || 'Network Error';
+    console.error('Supabase Fetch Error:', err);
+    return false;
+  }
 }
 
 async function saveRecord() {
@@ -747,6 +762,9 @@ async function saveRecord() {
       updateSyncBadge();
       showToast('Saved & Synced Online!');
     } else {
+      if (lastSyncError && navigator.onLine) {
+        alert('Supabase Upload Failed!\n\nWajah: ' + lastSyncError + '\n\nMake sure Supabase SQL Editor mein "retailers" table aur Policy bana di gayi hai.');
+      }
       showToast('Saved Offline! Internet par sync hoga.');
     }
   } catch (e) {
@@ -770,18 +788,23 @@ async function syncPendingToCloud() {
 }
 
 async function syncFromCloud() {
-  const sbUrl = localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL;
-  const sbKey = localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY;
-  if (!sbUrl || !sbKey || !navigator.onLine) return;
+  const sbUrl = (localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL).trim().replace(/\/$/, '');
+  const sbKey = (localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY).trim();
+  if (!sbUrl || !sbKey || !navigator.onLine) return false;
 
   try {
-    const res = await fetch(`${sbUrl.replace(/\/$/, '')}/rest/v1/retailers?select=*`, {
+    const res = await fetch(`${sbUrl}/rest/v1/retailers?select=*`, {
       headers: {
         'apikey': sbKey,
         'Authorization': `Bearer ${sbKey}`
       }
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      const errTxt = await res.text();
+      lastSyncError = `Error ${res.status}: ${errTxt}`;
+      return false;
+    }
+    lastSyncError = '';
     const data = await res.json();
     const pendingIds = getPendingIds();
     if (Array.isArray(data) && data.length > 0) {
@@ -796,8 +819,18 @@ async function syncFromCloud() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
       renderList();
     }
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    lastSyncError = e.message || 'Network error';
+    return false;
+  }
 }
+
+setInterval(() => {
+  if (navigator.onLine) {
+    syncPendingToCloud().then(() => syncFromCloud());
+  }
+}, 15000);
 
 function openSetupModal() {
   document.getElementById('setupModal').classList.add('open');
@@ -819,9 +852,16 @@ function saveSupabaseConfig() {
 }
 
 async function syncNow() {
+  showToast('Syncing with Supabase...');
   await syncPendingToCloud();
-  await syncFromCloud();
-  showToast('Refreshed!');
+  const ok = await syncFromCloud();
+  if (lastSyncError) {
+    alert('Supabase Sync Error:\n' + lastSyncError + '\n\nCheck karein ke Supabase mein "retailers" table banaya hai ya nahi.');
+  } else if (ok) {
+    showToast('✅ Live Data Updated!');
+  } else {
+    showToast('Refreshed!');
+  }
 }
 
 function copySupabaseSQL() {
