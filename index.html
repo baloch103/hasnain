@@ -455,7 +455,7 @@ let state = {
   csrEveningHandover: []
 };
 
-const LOCAL_CACHE_KEY = 'ufone_erp_cache_v11';
+const LOCAL_CACHE_KEY = 'ufone_erp_cache_v12';
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -485,7 +485,7 @@ function saveLocalCache() {
 
 function loadLocalCache() {
   try {
-    const cached = JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY) || localStorage.getItem('ufone_erp_cache_v10') || '{}');
+    const cached = JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY) || localStorage.getItem('ufone_erp_cache_v11') || '{}');
     if (cached.rsos && cached.rsos.length) state.rsos = cached.rsos;
     if (cached.csrAccounts && cached.csrAccounts.length) state.csrAccounts = cached.csrAccounts;
     if (typeof cached.adminDataSimStock === 'number') state.adminDataSimStock = cached.adminDataSimStock;
@@ -623,17 +623,17 @@ function enterApp() {
   renderApp();
 }
 
-// ================= NAVIGATION (SEPARATE eSIM, DATA SIM, HLR & STALL BOYS) =================
+// ================= NAVIGATION =================
 function renderNav() {
   const nav = document.getElementById('bottomNav');
   if (state.user.role === 'ADMIN') {
     nav.innerHTML = `
       <button class="nav-item ${state.activeTab==='dashboard'?'active':''}" onclick="switchTab('dashboard')"><span class="nav-icon">📊</span>Home</button>
+      <button class="nav-item ${state.activeTab==='load_transfer'?'active':''}" onclick="switchTab('load_transfer')"><span class="nav-icon">💸</span>Load Trf</button>
+      <button class="nav-item ${state.activeTab==='stock_transfer'?'active':''}" onclick="switchTab('stock_transfer')"><span class="nav-icon">📦</span>Stock Trf</button>
       <button class="nav-item ${state.activeTab==='esim_panel'?'active':''}" onclick="switchTab('esim_panel')"><span class="nav-icon">📲</span>eSIM</button>
       <button class="nav-item ${state.activeTab==='datasim_panel'?'active':''}" onclick="switchTab('datasim_panel')"><span class="nav-icon">📶</span>Data SIM</button>
       <button class="nav-item ${state.activeTab==='hlr_panel'?'active':''}" onclick="switchTab('hlr_panel')"><span class="nav-icon">🔢</span>HLR</button>
-      <button class="nav-item ${state.activeTab==='stall_boys'?'active':''}" onclick="switchTab('stall_boys')"><span class="nav-icon">⛺</span>Stall Boys</button>
-      <button class="nav-item ${state.activeTab==='admin_csr'?'active':''}" onclick="switchTab('admin_csr')"><span class="nav-icon">🎧</span>CSR Ops</button>
     `;
   } else if (state.user.role === 'CSR') {
     nav.innerHTML = `
@@ -645,7 +645,6 @@ function renderNav() {
       <button class="nav-item ${state.activeTab==='csr_handover'?'active':''}" onclick="switchTab('csr_handover')"><span class="nav-icon">🏦</span>Sham</button>
     `;
   } else {
-    // RSO Panel (No CSR connection, includes Stall Boys + Data SIM + HLR)
     nav.innerHTML = `
       <button class="nav-item ${state.activeTab==='dashboard'?'active':''}" onclick="switchTab('dashboard')"><span class="nav-icon">🏠</span>Home</button>
       <button class="nav-item ${state.activeTab==='retailers'?'active':''}" onclick="switchTab('retailers')"><span class="nav-icon">🏪</span>Retailers</button>
@@ -665,12 +664,6 @@ function switchTab(tab) {
 // ================= HELPERS & CALCULATIONS =================
 function getCsrObj(username) {
   return state.csrAccounts.find(c => c.username === username) || { username, name: username, esim_stock: 0, data_sim_stock: 0 };
-}
-
-function getCsrLoadStats(username) {
-  const issued = state.csrLoadIssued.filter(x => x.csr_username === username).reduce((s, x) => s + Number(x.amount || 0), 0);
-  const sold = state.csrLoadSales.filter(x => x.csr_username === username).reduce((s, x) => s + Number(x.amount || 0), 0);
-  return { issued, sold, remaining: issued - sold };
 }
 
 function getCsrReplaceStats(username) {
@@ -713,6 +706,7 @@ function calcLoadStats(teamCode = null) {
     }
   });
   return {
+    masterPurchased,
     masterBalance: masterPurchased - adminIssuedToRso,
     adminIssuedToRso, rsoCashMarket, rsoOpenCreditMarket, rsoPaidToAdmin,
     rsoStockBalance: adminIssuedToRso - rsoMarketSent,
@@ -728,12 +722,12 @@ function renderApp() {
 
   if (isAdmin) {
     document.getElementById('headerTitle').textContent = '🛡️ Master Admin Panel';
-    document.getElementById('headerSub').textContent = 'Ufone Franchise Daharki • Separate Panels';
+    document.getElementById('headerSub').textContent = 'Ufone Franchise Daharki • Load & Stock Transfer';
     const st = calcLoadStats(null);
     document.getElementById('headerKpis').innerHTML = `
       <div class="kpi-box"><div class="kpi-val">Rs ${st.masterBalance.toLocaleString()}</div><div class="kpi-lbl">Master Load</div></div>
+      <div class="kpi-box"><div class="kpi-val">${state.sims.length} SIMs</div><div class="kpi-lbl">SIM Stock</div></div>
       <div class="kpi-box"><div class="kpi-val">${state.adminDataSimStock}</div><div class="kpi-lbl">Data SIMs</div></div>
-      <div class="kpi-box"><div class="kpi-val">${state.stallBoys.length}</div><div class="kpi-lbl">Stall Boys</div></div>
     `;
   } else if (isCsr) {
     const u = state.user.username;
@@ -760,120 +754,240 @@ function renderApp() {
 
   const content = document.getElementById('mainContent');
   if (state.activeTab === 'dashboard') renderDashboard(content, isAdmin);
+  else if (state.activeTab === 'load_transfer') renderAdminLoadTransferTab(content);
+  else if (state.activeTab === 'stock_transfer') renderAdminStockTransferTab(content);
   else if (state.activeTab === 'esim_panel') renderSeparateEsimPanel(content, isAdmin, isCsr);
   else if (state.activeTab === 'datasim_panel') renderSeparateDataSimPanel(content, isAdmin, isCsr);
   else if (state.activeTab === 'hlr_panel') renderSeparateHlrPanel(content);
   else if (state.activeTab === 'stall_boys') renderStallBoysPanel(content);
-  else if (state.activeTab === 'admin_csr') renderAdminCsrOpsTab(content);
   else if (state.activeTab === 'csr_sims') renderCsrSimsAndDisownTab(content);
   else if (state.activeTab === 'csr_replace') renderCsrReplaceTab(content);
   else if (state.activeTab === 'csr_handover') renderCsrEveningHandoverTab(content);
   else if (state.activeTab === 'retailers') renderRetailersTab(content);
 }
 
-// ================= DEDICATED PANEL 1: eSIM PANEL =================
-function renderSeparateEsimPanel(el, isAdmin, isCsr) {
-  const totalCsrEsim = state.csrAccounts.reduce((s, c) => s + Number(c.esim_stock || 0), 0);
-  const myEsim = isCsr ? Number(getCsrObj(state.user.username).esim_stock || 0) : totalCsrEsim;
-  const esimRecords = state.csrReplacements.filter(r => r.is_esim && (!isCsr || r.csr_username === state.user.username));
-
+// ================= ADMIN LOAD TRANSFER TAB =================
+function renderAdminLoadTransferTab(el) {
+  const st = calcLoadStats(null);
   el.innerHTML = `
-    <div class="card" style="background: linear-gradient(135deg, #4338ca, #0f172a); color:white; border:none;">
-      <div class="card-row">
-        <div>
-          <div class="muted" style="color:rgba(255,255,255,0.8);">📲 SEPARATE eSIM PANEL</div>
-          <div style="font-size:24px; font-weight:800; color:#4ade80;">${myEsim} eSIMs Available</div>
-        </div>
-        <button class="btn btn-success btn-sm" onclick="openAddEsimModal('${isCsr ? state.user.username : 'csr1'}')">+ Add eSIM</button>
-      </div>
+    <div class="card" style="background: linear-gradient(135deg, #0f766e, #0f172a); color:white; border:none;">
+      <div class="muted" style="color:rgba(255,255,255,0.8);">💸 ADMIN LOAD TRANSFER & BALANCE</div>
+      <div style="font-size:22px; font-weight:800; color:#4ade80;">Master Bal: Rs ${st.masterBalance.toLocaleString()}</div>
+      <div class="muted" style="color:#e2e8f0; margin-top:4px;">Purchased: Rs ${st.masterPurchased.toLocaleString()} • Issued to RSOs: Rs ${st.adminIssuedToRso.toLocaleString()}</div>
     </div>
 
-    <button class="btn btn-indigo btn-block" style="margin-bottom:10px;" onclick="openEsimReplacementDetailModal()">+ Record eSIM Replacement & Details</button>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button class="btn btn-primary" onclick="openMasterLoadModal()">+ Bank Purchase</button>
+      <button class="btn btn-accent" onclick="openIssueLoadToRsoModal()">💸 Send Load to RSO</button>
+    </div>
 
-    ${isAdmin ? `
-      <div class="section-title">🎧 CSR eSIM Stock Breakdown</div>
-      ${state.csrAccounts.map(c => `
-        <div class="card" style="padding:10px;">
-          <div class="card-row">
-            <div><b>${c.name} (@${c.username})</b></div>
-            <div><span class="tag tag-indigo">${c.esim_stock || 0} eSIMs</span> <button class="btn btn-outline btn-xs" onclick="openAddEsimModal('${c.username}')">+ Add</button></div>
-          </div>
-        </div>
-      `).join('')}
-    ` : ''}
-
-    <div class="section-title">📋 eSIM Entries & Details (${esimRecords.length})</div>
-    ${esimRecords.length === 0 ? '<div class="card muted" style="text-align:center;">Koi eSIM entry record nahi hai.</div>' : ''}
-    ${esimRecords.map(r => `
-      <div class="card" style="border-left:4px solid var(--indigo);">
+    <div class="section-title">📜 Load Transfer History (${state.loads.length})</div>
+    ${state.loads.length === 0 ? '<div class="card muted" style="text-align:center;">Abhi koi load transfer entry nahi hai.</div>' : ''}
+    ${state.loads.map(tx => `
+      <div class="card" style="padding:10px;">
         <div class="card-row">
-          <div><b>👤 ${r.customer_name || '-'} (${r.customer_number || '-'})</b></div>
-          <span class="tag tag-green">Rs ${Number(r.payment_collected||0).toLocaleString()}</span>
+          <div><span class="tag tag-blue">${tx.tx_type}</span> <b>Rs ${Number(tx.amount||0).toLocaleString()}</b></div>
+          <span class="muted">${tx.tx_date || ''}</span>
         </div>
-        <div style="margin-top:4px; font-size:12.5px;">📱 SIM: <b>${r.replaced_sim}</b></div>
-        <div class="muted">eSIM Details: <b>${r.esim_details || 'N/A'}</b> • ${r.tx_date}</div>
+        <div style="margin-top:4px;"><b>${tx.from_party}</b> → <b>${tx.to_party}</b></div>
       </div>
     `).join('')}
   `;
 }
 
+// ================= ADMIN STOCK TRANSFER TAB =================
+function renderAdminStockTransferTab(el) {
+  el.innerHTML = `
+    <div class="card" style="background: linear-gradient(135deg, #1e3a8a, #0f172a); color:white; border:none;">
+      <div class="muted" style="color:rgba(255,255,255,0.8);">📦 ADMIN STOCK TRANSFER</div>
+      <div style="font-size:20px; font-weight:800; color:#4ade80;">SIMs: ${state.sims.length} • Data SIMs: ${state.adminDataSimStock}</div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:10px;">
+      <button class="btn btn-primary" onclick="openAdminTransferSimModal()">📱 Transfer SIM Stock</button>
+      <button class="btn btn-indigo" onclick="openAdminTransferDataSimModal()">📶 Transfer Data SIM</button>
+    </div>
+
+    <div class="section-title">📋 Transferred SIM Stock (${state.sims.length})</div>
+    ${state.sims.length === 0 ? '<div class="card muted" style="text-align:center;">Abhi koi SIM stock transfer nahi hua.</div>' : ''}
+    ${state.sims.map(s => `
+      <div class="card" style="padding:10px;">
+        <div class="card-row">
+          <div><b>📱 ${s.sim_number}</b> ${s.imei_serial ? `<span class="muted">• ${s.imei_serial}</span>` : ''}</div>
+          <span class="tag tag-teal">${s.status}</span>
+        </div>
+        <div class="muted" style="margin-top:3px;">RSO: <b>${s.assigned_rso || '-'}</b> • CSR: <b>${s.assigned_csr || '-'}</b></div>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openAdminTransferSimModal() {
+  openUModal('📱 Admin: Transfer SIM Stock', `
+    <div class="form-group"><label>SIM Number *</label><input type="tel" id="mTrfSimNum" placeholder="03331234567"></div>
+    <div class="form-group"><label>Serial / IMEI (Optional)</label><input type="text" id="mTrfSimImei"></div>
+    <div class="form-group">
+      <label>Transfer To (RSO or CSR)</label>
+      <select id="mTrfSimTargetType" onchange="toggleSimTargetSelect()">
+        <option value="RSO">RSO Team</option>
+        <option value="CSR">CSR Account</option>
+      </select>
+    </div>
+    <div class="form-group" id="mTrfRsoBox">
+      <label>Select RSO</label>
+      <select id="mTrfRsoSel">${state.rsos.map(r => `<option value="${r.team_code}">${r.name} (${r.team_code})</option>`).join('')}</select>
+    </div>
+    <div class="form-group" id="mTrfCsrBox" style="display:none;">
+      <label>Select CSR</label>
+      <select id="mTrfCsrSel">${state.csrAccounts.map(c => `<option value="${c.username}">${c.name} (@${c.username})</option>`).join('')}</select>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="confirmAdminTransferSim()">📦 Transfer SIM Stock</button>
+  `);
+}
+
+function toggleSimTargetSelect() {
+  const t = document.getElementById('mTrfSimTargetType')?.value;
+  document.getElementById('mTrfRsoBox').style.display = t === 'RSO' ? 'block' : 'none';
+  document.getElementById('mTrfCsrBox').style.display = t === 'CSR' ? 'block' : 'none';
+}
+
+function confirmAdminTransferSim() {
+  const simNum = document.getElementById('mTrfSimNum').value.trim();
+  if (!simNum) { alert('SIM Number likhein!'); return; }
+  const imei = document.getElementById('mTrfSimImei').value.trim();
+  const tType = document.getElementById('mTrfSimTargetType').value;
+  const rsoVal = tType === 'RSO' ? document.getElementById('mTrfRsoSel').value : '';
+  const csrVal = tType === 'CSR' ? document.getElementById('mTrfCsrSel').value : '';
+
+  const rec = {
+    sim_number: simNum,
+    imei_serial: imei,
+    assigned_rso: rsoVal,
+    assigned_csr: csrVal,
+    status: tType === 'CSR' ? 'Issued_To_CSR' : 'With_RSO'
+  };
+  const idx = state.sims.findIndex(x => x.sim_number === simNum);
+  if (idx !== -1) state.sims[idx] = { ...state.sims[idx], ...rec };
+  else state.sims.unshift(rec);
+
+  saveLocalCache(); closeUModal(); renderApp();
+  showToast(`📦 SIM ${simNum} transferred to ${tType}: ${rsoVal || csrVal}!`);
+}
+
+function openAdminTransferDataSimModal() {
+  openUModal('📶 Admin: Transfer Data SIM Stock', `
+    <div class="muted" style="margin-bottom:8px;">Master Data SIM Stock: <b>${state.adminDataSimStock}</b></div>
+    <div class="form-group">
+      <label>Transfer To</label>
+      <select id="mTrfDataTargetType" onchange="toggleDataSimTargetSelect()">
+        <option value="RSO">RSO Team</option>
+        <option value="CSR">CSR Account</option>
+      </select>
+    </div>
+    <div class="form-group" id="mTrfDataRsoBox">
+      <label>Select RSO</label>
+      <select id="mTrfDataRsoSel">${state.rsos.map(r => `<option value="${r.team_code}">${r.name} (${r.team_code})</option>`).join('')}</select>
+    </div>
+    <div class="form-group" id="mTrfDataCsrBox" style="display:none;">
+      <label>Select CSR</label>
+      <select id="mTrfDataCsrSel">${state.csrAccounts.map(c => `<option value="${c.username}">${c.name} (@${c.username})</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>Quantity *</label><input type="number" id="mTrfDataQty" value="10" min="1"></div>
+    <button class="btn btn-indigo btn-block" onclick="confirmAdminTransferDataSim()">📶 Transfer Data SIMs</button>
+  `);
+}
+
+function toggleDataSimTargetSelect() {
+  const t = document.getElementById('mTrfDataTargetType')?.value;
+  document.getElementById('mTrfDataRsoBox').style.display = t === 'RSO' ? 'block' : 'none';
+  document.getElementById('mTrfDataCsrBox').style.display = t === 'CSR' ? 'block' : 'none';
+}
+
+function confirmAdminTransferDataSim() {
+  const qty = Number(document.getElementById('mTrfDataQty').value || 0);
+  if (qty <= 0) { alert('Valid quantity likhein!'); return; }
+  if (qty > state.adminDataSimStock) { alert('Master Data SIM stock mein itni quantity nahi hai!'); return; }
+
+  state.adminDataSimStock -= qty;
+  const tType = document.getElementById('mTrfDataTargetType').value;
+  if (tType === 'RSO') {
+    const code = document.getElementById('mTrfDataRsoSel').value;
+    const r = state.rsos.find(x => x.team_code === code);
+    if (r) r.data_sim_stock = Number(r.data_sim_stock || 0) + qty;
+    showToast(`📶 ${qty} Data SIMs transferred to RSO ${code}!`);
+  } else {
+    const u = document.getElementById('mTrfDataCsrSel').value;
+    const c = getCsrObj(u);
+    c.data_sim_stock = Number(c.data_sim_stock || 0) + qty;
+    showToast(`📶 ${qty} Data SIMs transferred to CSR ${u}!`);
+  }
+  saveLocalCache(); closeUModal(); renderApp();
+}
+
+function openMasterLoadModal() {
+  openUModal('🏦 Master Load Purchase', `
+    <div class="form-group"><label>Amount (Rs) *</label><input type="number" id="mLoadAmt" placeholder="50000"></div>
+    <div class="form-group"><label>Date</label><input type="date" id="mLoadDate" value="${new Date().toISOString().slice(0,10)}"></div>
+    <button class="btn btn-primary btn-block" onclick="saveLoadTx('MASTER_PURCHASE')">Save Purchase</button>
+  `);
+}
+
+function openIssueLoadToRsoModal() {
+  openUModal('💸 Send Load to RSO', `
+    <div class="form-group"><label>Select RSO *</label><select id="mToRso">${state.rsos.map(r => `<option value="${r.team_code}">${r.name} (${r.team_code})</option>`).join('')}</select></div>
+    <div class="form-group"><label>Amount (Rs) *</label><input type="number" id="mLoadAmt" placeholder="10000"></div>
+    <div class="form-group"><label>Date</label><input type="date" id="mLoadDate" value="${new Date().toISOString().slice(0,10)}"></div>
+    <button class="btn btn-accent btn-block" onclick="saveLoadTx('ADMIN_TO_RSO')">Transfer Load</button>
+  `);
+}
+
+function saveLoadTx(type) {
+  const amt = Number(document.getElementById('mLoadAmt')?.value || 0);
+  if (amt <= 0) { alert('Amount 0 se zyada likhein!'); return; }
+  const toVal = type === 'MASTER_PURCHASE' ? 'Master Admin' : document.getElementById('mToRso').value;
+  state.loads.unshift({
+    id: Date.now(),
+    tx_type: type,
+    from_party: type === 'MASTER_PURCHASE' ? 'Bank' : 'Master Admin',
+    to_party: toVal,
+    amount: amt,
+    tx_date: document.getElementById('mLoadDate')?.value || new Date().toISOString().slice(0,10),
+    created_at_ms: Date.now()
+  });
+  saveLocalCache(); closeUModal(); renderApp();
+  showToast('💸 Load Transaction Saved!');
+}
+
+// ================= DEDICATED PANELS: eSIM, DATA SIM, HLR, STALL BOYS =================
+function renderSeparateEsimPanel(el, isAdmin, isCsr) {
+  const myEsim = isCsr ? Number(getCsrObj(state.user.username).esim_stock || 0) : state.csrAccounts.reduce((s, c) => s + Number(c.esim_stock || 0), 0);
+  el.innerHTML = `
+    <div class="card" style="background: linear-gradient(135deg, #4338ca, #0f172a); color:white; border:none;">
+      <div class="card-row">
+        <div><div class="muted" style="color:rgba(255,255,255,0.8);">📲 eSIM PANEL</div><div style="font-size:24px; font-weight:800; color:#4ade80;">${myEsim} eSIMs</div></div>
+        <button class="btn btn-success btn-sm" onclick="openAddEsimModal('${isCsr ? state.user.username : 'csr1'}')">+ Add eSIM</button>
+      </div>
+    </div>
+    ${state.csrAccounts.map(c => `<div class="card" style="padding:10px;"><div class="card-row"><b>${c.name} (@${c.username})</b><span class="tag tag-indigo">${c.esim_stock || 0} eSIMs</span></div></div>`).join('')}
+  `;
+}
+
 function openAddEsimModal(targetCsrUser) {
   openUModal('📲 Add eSIM Stock', `
-    <div class="form-group">
-      <label>CSR Account</label>
-      <select id="mEsimTargetCsr">${state.csrAccounts.map(c => `<option value="${c.username}" ${c.username===targetCsrUser?'selected':''}>${c.name} (@${c.username})</option>`).join('')}</select>
-    </div>
-    <div class="form-group"><label>Add eSIM Quantity *</label><input type="number" id="mEsimAddQty" value="10" min="1"></div>
-    <button class="btn btn-indigo btn-block" onclick="saveAddEsimStock()">Save eSIM Stock</button>
+    <div class="form-group"><label>CSR Account</label><select id="mEsimTargetCsr">${state.csrAccounts.map(c => `<option value="${c.username}" ${c.username===targetCsrUser?'selected':''}>${c.name} (@${c.username})</option>`).join('')}</select></div>
+    <div class="form-group"><label>Quantity *</label><input type="number" id="mEsimAddQty" value="10" min="1"></div>
+    <button class="btn btn-indigo btn-block" onclick="saveAddEsimStock()">Save</button>
   `);
 }
 
 function saveAddEsimStock() {
-  const u = document.getElementById('mEsimTargetCsr').value;
   const qty = Number(document.getElementById('mEsimAddQty').value || 0);
   if (qty <= 0) return;
-  const csr = getCsrObj(u);
+  const csr = getCsrObj(document.getElementById('mEsimTargetCsr').value);
   csr.esim_stock = Number(csr.esim_stock || 0) + qty;
-  saveLocalCache(); closeUModal(); renderApp();
-  showToast(`📲 +${qty} eSIMs added to ${u}!`);
+  saveLocalCache(); closeUModal(); renderApp(); showToast('eSIM Stock Updated!');
 }
 
-function openEsimReplacementDetailModal() {
-  openUModal('📲 eSIM Replacement Details', `
-    <div class="grid-2">
-      <div class="form-group"><label>Customer Name *</label><input type="text" id="mEsCustName"></div>
-      <div class="form-group"><label>Customer Number *</label><input type="tel" id="mEsCustNum"></div>
-    </div>
-    <div class="form-group"><label>SIM Number *</label><input type="tel" id="mEsSimNum"></div>
-    <div class="form-group"><label>Payment (Rs)</label><input type="number" id="mEsPay" value="0" min="0"></div>
-    <div class="form-group"><label>eSIM Details (EID / Serial / QR / Info) *</label><input type="text" id="mEsDetails" placeholder="Fill complete eSIM details"></div>
-    <button class="btn btn-indigo btn-block" onclick="saveEsimReplacementDetail()">Save eSIM Entry</button>
-  `);
-}
-
-function saveEsimReplacementDetail() {
-  const custName = document.getElementById('mEsCustName').value.trim();
-  const custNum = document.getElementById('mEsCustNum').value.trim();
-  const simNum = document.getElementById('mEsSimNum').value.trim();
-  const pay = Number(document.getElementById('mEsPay').value || 0);
-  const details = document.getElementById('mEsDetails').value.trim();
-  if (!simNum || !details) { alert('SIM Number aur eSIM Details lazmi hain!'); return; }
-
-  const csrUser = state.user.role === 'CSR' ? state.user.username : 'csr1';
-  const csr = getCsrObj(csrUser);
-  if (Number(csr.esim_stock || 0) > 0) csr.esim_stock = Number(csr.esim_stock) - 1;
-
-  state.csrReplacements.unshift({
-    id: Date.now(), csr_username: csrUser, csr_name: csr.name,
-    customer_name: custName, customer_number: custNum, replaced_sim: simNum,
-    is_esim: true, esim_details: details, payment_collected: pay,
-    tx_date: new Date().toISOString().slice(0, 10)
-  });
-  saveLocalCache(); closeUModal(); renderApp();
-  showToast('📲 eSIM Entry Saved!');
-}
-
-// ================= DEDICATED PANEL 2: DATA SIM PANEL =================
 function renderSeparateDataSimPanel(el, isAdmin, isCsr) {
   let stockCount = state.adminDataSimStock;
   if (isCsr) stockCount = Number(getCsrObj(state.user.username).data_sim_stock || 0);
@@ -882,41 +996,18 @@ function renderSeparateDataSimPanel(el, isAdmin, isCsr) {
   el.innerHTML = `
     <div class="card" style="background: linear-gradient(135deg, #0f766e, #0f172a); color:white; border:none;">
       <div class="card-row">
-        <div>
-          <div class="muted" style="color:rgba(255,255,255,0.8);">📶 SEPARATE DATA SIM PANEL</div>
-          <div style="font-size:24px; font-weight:800; color:#4ade80;">${stockCount} Data SIMs</div>
-        </div>
+        <div><div class="muted" style="color:rgba(255,255,255,0.8);">📶 DATA SIM PANEL</div><div style="font-size:24px; font-weight:800; color:#4ade80;">${stockCount} Data SIMs</div></div>
         <button class="btn btn-success btn-sm" onclick="openAddDataSimModal()">+ Add Data SIM</button>
       </div>
     </div>
-
-    ${isAdmin ? `
-      <div class="section-title">🎧 CSR Data SIM Stock</div>
-      ${state.csrAccounts.map(c => `
-        <div class="card" style="padding:10px;">
-          <div class="card-row">
-            <b>${c.name} (@${c.username})</b>
-            <span class="tag tag-teal">${c.data_sim_stock || 0} Data SIMs</span>
-          </div>
-        </div>
-      `).join('')}
-      <div class="section-title">👤 RSO Data SIM Stock</div>
-      ${state.rsos.map(r => `
-        <div class="card" style="padding:10px;">
-          <div class="card-row">
-            <b>${r.name} (${r.team_code})</b>
-            <span class="tag tag-blue">${r.data_sim_stock || 0} Data SIMs</span>
-          </div>
-        </div>
-      `).join('')}
-    ` : ''}
+    ${isAdmin ? `<button class="btn btn-indigo btn-block" onclick="openAdminTransferDataSimModal()">📦 Transfer Data SIM to RSO / CSR</button>` : ''}
   `;
 }
 
 function openAddDataSimModal() {
   openUModal('📶 Add Data SIM Stock', `
-    <div class="form-group"><label>Quantity to Add *</label><input type="number" id="mDataSimAddQty" value="10" min="1"></div>
-    <button class="btn btn-primary btn-block" onclick="saveAddDataSimStock()">Save Data SIM Stock</button>
+    <div class="form-group"><label>Quantity *</label><input type="number" id="mDataSimAddQty" value="10" min="1"></div>
+    <button class="btn btn-primary btn-block" onclick="saveAddDataSimStock()">Save</button>
   `);
 }
 
@@ -931,54 +1022,21 @@ function saveAddDataSimStock() {
     const r = state.rsos.find(x => x.team_code === state.user.team_code);
     if (r) r.data_sim_stock = Number(r.data_sim_stock || 0) + qty;
   }
-  saveLocalCache(); closeUModal(); renderApp();
-  showToast(`📶 +${qty} Data SIMs added!`);
+  saveLocalCache(); closeUModal(); renderApp(); showToast('Data SIM Stock Updated!');
 }
 
-// ================= DEDICATED PANEL 3: HLR PANEL =================
 function renderSeparateHlrPanel(el) {
-  const totalQty = state.hlrStock.reduce((s, h) => s + Number(h.total_qty || 0), 0);
-  const totalUsed = state.hlrStock.reduce((s, h) => s + Number(h.used_mnp || 0), 0);
-  const rem = Math.max(0, totalQty - totalUsed);
-
   el.innerHTML = `
-    <div class="card" style="background: linear-gradient(135deg, #0f172a, #1e3a8a); color:white; border:none;">
-      <div class="card-row">
-        <div>
-          <div class="muted" style="color:rgba(255,255,255,0.8);">🔢 SEPARATE HLR PANEL</div>
-          <div style="font-size:24px; font-weight:800; color:#4ade80;">${rem} Remaining HLR</div>
-        </div>
-        <button class="btn btn-accent btn-sm" onclick="openAddHlrModal()">+ Add HLR</button>
-      </div>
-    </div>
-
-    ${state.hlrStock.length === 0 ? '<div class="card muted" style="text-align:center;">Koi HLR stock entry nahi hai.</div>' : ''}
-    ${state.hlrStock.map(h => {
-      const r = Number(h.total_qty || 0) - Number(h.used_mnp || 0);
-      return `
-        <div class="card" style="border-left:4px solid var(--indigo);">
-          <div class="card-row">
-            <div><b>${h.hlr_code}</b> <span class="tag tag-green">Rem: ${r}/${h.total_qty}</span> <span class="tag tag-amber">MNP: -${h.used_mnp||0}</span></div>
-            <div class="bold">Rs ${Number(h.amount||0).toLocaleString()}</div>
-          </div>
-          <div class="muted" style="margin-top:4px;">Serial: <b>${h.serial_no||'-'}</b> • CNIC: <b>${h.cnic||'-'}</b></div>
-        </div>
-      `;
-    }).join('')}
+    <button class="btn btn-accent btn-block" style="margin-bottom:10px;" onclick="openAddHlrModal()">+ Add HLR Stock</button>
+    ${state.hlrStock.map(h => `<div class="card"><b>${h.hlr_code}</b> • Rem: <b>${Number(h.total_qty||0)-Number(h.used_mnp||0)}</b> • Rs ${Number(h.amount||0).toLocaleString()}<div class="muted">Serial: ${h.serial_no||'-'} • CNIC: ${h.cnic||'-'}</div></div>`).join('')}
   `;
 }
 
 function openAddHlrModal() {
   openUModal('🔢 Add HLR Stock', `
     <div class="form-group"><label>HLR Code *</label><input type="text" id="mHlrCode" placeholder="HLR-01"></div>
-    <div class="grid-2">
-      <div class="form-group"><label>QTY *</label><input type="number" id="mHlrQty" value="50"></div>
-      <div class="form-group"><label>Amount (Rs)</label><input type="number" id="mHlrAmt" value="5000"></div>
-    </div>
-    <div class="grid-2">
-      <div class="form-group"><label>Serial No</label><input type="text" id="mHlrSerial"></div>
-      <div class="form-group"><label>CNIC</label><input type="text" id="mHlrCnic"></div>
-    </div>
+    <div class="grid-2"><div class="form-group"><label>QTY *</label><input type="number" id="mHlrQty" value="50"></div><div class="form-group"><label>Amount (Rs)</label><input type="number" id="mHlrAmt" value="5000"></div></div>
+    <div class="grid-2"><div class="form-group"><label>Serial No</label><input type="text" id="mHlrSerial"></div><div class="form-group"><label>CNIC</label><input type="text" id="mHlrCnic"></div></div>
     <button class="btn btn-accent btn-block" onclick="saveHlr()">Save HLR</button>
   `);
 }
@@ -986,69 +1044,37 @@ function openAddHlrModal() {
 function saveHlr() {
   const code = document.getElementById('mHlrCode').value.trim().toUpperCase();
   const qty = Number(document.getElementById('mHlrQty').value || 0);
-  if (!code || qty <= 0) { alert('HLR Code aur QTY lazmi hain!'); return; }
+  if (!code || qty <= 0) return;
   let h = state.hlrStock.find(x => x.hlr_code === code);
   if (!h) state.hlrStock.push({ hlr_code: code, total_qty: qty, used_mnp: 0, amount: Number(document.getElementById('mHlrAmt').value||0), serial_no: document.getElementById('mHlrSerial').value.trim(), cnic: document.getElementById('mHlrCnic').value.trim() });
   else { h.total_qty = Number(h.total_qty||0) + qty; h.amount = Number(h.amount||0) + Number(document.getElementById('mHlrAmt').value||0); }
-  saveLocalCache(); closeUModal(); renderApp();
-  showToast('🔢 HLR Stock Saved!');
+  saveLocalCache(); closeUModal(); renderApp(); showToast('HLR Saved!');
 }
 
-// ================= DEDICATED PANEL 4: STALL BOYS PANEL =================
 function renderStallBoysPanel(el) {
   el.innerHTML = `
-    <div class="card" style="border-left:4px solid var(--primary);">
-      <div class="card-row">
-        <div><div class="bold" style="font-size:15px;">⛺ Stall Boys Panel</div><div class="muted">Total Stall Boys: <b>${state.stallBoys.length}</b></div></div>
-        <button class="btn btn-primary btn-sm" onclick="openCreateStallBoyModal()">+ Add Stall Boy</button>
-      </div>
-    </div>
-
-    ${state.stallBoys.length === 0 ? '<div class="card muted" style="text-align:center;">Abhi koi Stall Boy add nahi hua. "+ Add Stall Boy" par click karein.</div>' : ''}
-    ${state.stallBoys.map((b, idx) => `
-      <div class="card" style="border-left:4px solid var(--accent);">
-        <div class="card-row">
-          <div>
-            <div class="bold" style="font-size:15px;">👦 ${b.boy_name}</div>
-            <div class="muted">Phone/Device: <b>${b.device_id || '-'}</b> • Per SIM Comm: <b>Rs ${b.per_sim_comm || 150}</b></div>
-          </div>
-          <button class="btn btn-danger btn-xs" onclick="deleteStallBoy(${idx})">🗑️</button>
-        </div>
-      </div>
-    `).join('')}
+    <button class="btn btn-primary btn-block" style="margin-bottom:10px;" onclick="openCreateStallBoyModal()">+ Add Stall Boy</button>
+    ${state.stallBoys.map(b => `<div class="card"><b>👦 ${b.boy_name}</b> • Comm: <b>Rs ${b.per_sim_comm || 150}</b><div class="muted">Device: ${b.device_id || '-'}</div></div>`).join('')}
   `;
 }
 
 function openCreateStallBoyModal() {
   openUModal('⛺ Add Stall Boy', `
-    <div class="form-group"><label>Stall Boy Name *</label><input type="text" id="mSbName" placeholder="e.g. Bilal Stall"></div>
-    <div class="form-group"><label>Phone / Device ID</label><input type="text" id="mSbDev" placeholder="0333..."></div>
-    <div class="form-group"><label>Per SIM Commission (Rs)</label><input type="number" id="mSbComm" value="150"></div>
-    <button class="btn btn-primary btn-block" onclick="saveStallBoy()">Save Stall Boy</button>
+    <div class="form-group"><label>Name *</label><input type="text" id="mSbName"></div>
+    <div class="form-group"><label>Device ID</label><input type="text" id="mSbDev"></div>
+    <div class="form-group"><label>Per SIM Comm (Rs)</label><input type="number" id="mSbComm" value="150"></div>
+    <button class="btn btn-primary btn-block" onclick="saveStallBoy()">Save</button>
   `);
 }
 
 function saveStallBoy() {
   const name = document.getElementById('mSbName').value.trim();
-  if (!name) { alert('Stall Boy ka naam likhein!'); return; }
-  state.stallBoys.push({
-    id: Date.now(),
-    boy_name: name,
-    device_id: document.getElementById('mSbDev').value.trim(),
-    per_sim_comm: Number(document.getElementById('mSbComm').value || 150)
-  });
-  saveLocalCache(); closeUModal(); renderApp();
-  showToast(`⛺ Stall Boy ${name} Added!`);
+  if (!name) return;
+  state.stallBoys.push({ id: Date.now(), boy_name: name, device_id: document.getElementById('mSbDev').value.trim(), per_sim_comm: Number(document.getElementById('mSbComm').value || 150) });
+  saveLocalCache(); closeUModal(); renderApp(); showToast('Stall Boy Added!');
 }
 
-function deleteStallBoy(idx) {
-  if (!confirm('Is Stall Boy ko remove karein?')) return;
-  state.stallBoys.splice(idx, 1);
-  saveLocalCache(); renderApp();
-  showToast('Stall Boy Removed');
-}
-
-// ================= CSR SIM / DISOWN / REPLACE / SHAM HANDOVER =================
+// ================= CSR & DASHBOARD =================
 function renderCsrSimsAndDisownTab(el) {
   const u = state.user.username;
   const issuedSims = state.sims.filter(s => s.assigned_csr === u);
@@ -1060,73 +1086,25 @@ function renderCsrSimsAndDisownTab(el) {
       <button class="btn btn-warning" onclick="openCsrDisownModal()">⚠️ Disown SIM</button>
       <button class="btn btn-success" onclick="openCsrNewSimSaleModal()">🛒 New SIM Sale</button>
     </div>
-    <button class="btn btn-outline btn-block btn-sm" style="margin-bottom:10px;" onclick="openCsrQuickAddSimModal()">+ Add Issued SIM</button>
-
     <div class="section-title">📱 Issued SIMs (${issuedSims.length})</div>
-    ${issuedSims.map(s => `
-      <div class="card" style="padding:10px;">
-        <div class="card-row">
-          <div><b>📱 ${s.sim_number}</b> ${s.csr_billing_type ? `<span class="tag tag-teal">${s.csr_billing_type}${s.csr_billing_type==='PAYMENT'?' (Rs '+(s.csr_billing_amount||0)+')':''}</span>` : ''}</div>
-          <span class="tag ${s.status==='Active'?'tag-green':(s.status==='Disowned'?'tag-red':'tag-amber')}">${s.status}</span>
-        </div>
-        ${s.status !== 'Disowned' ? `
-          <div style="margin-top:6px; display:flex; gap:6px;">
-            <button class="btn btn-success btn-xs" onclick="openCsrActivateSimModal('${s.sim_number}')">✅ Active (FOC/Pay)</button>
-            <button class="btn btn-warning btn-xs" onclick="openCsrDisownModal('${s.sim_number}')">⚠️ Disown</button>
-          </div>
-        ` : ''}
-      </div>
-    `).join('')}
-
+    ${issuedSims.map(s => `<div class="card" style="padding:10px;"><div class="card-row"><b>📱 ${s.sim_number}</b><span class="tag ${s.status==='Active'?'tag-green':'tag-amber'}">${s.status}</span></div></div>`).join('')}
     <div class="section-title">🛒 New SIM Sales (${myNewSales.length})</div>
-    ${myNewSales.map(n => `<div class="card" style="padding:10px;"><b>📱 ${n.sim_number}</b> <span class="tag tag-green">${n.sale_mode}${n.sale_mode==='PAYMENT'?' (Rs '+n.amount+')':''}</span> <span class="muted">${n.tx_date}</span></div>`).join('')}
-
+    ${myNewSales.map(n => `<div class="card" style="padding:10px;"><b>📱 ${n.sim_number}</b> <span class="tag tag-green">${n.sale_mode}${n.sale_mode==='PAYMENT'?' (Rs '+n.amount+')':''}</span></div>`).join('')}
     <div class="section-title">⚠️ Disowns (${myDisowns.length})</div>
-    ${myDisowns.map(d => `
-      <div class="card" style="padding:10px;">
-        <b>Disowned: ${d.old_sim}</b> <span class="tag tag-amber">${d.disown_mode}${d.disown_mode==='PAYMENT'?' (Rs '+d.disown_amount+')':''}</span>
-        ${d.new_sim_sold ? `<div class="muted">Against New SIM: <b>${d.new_sim}</b> (${d.new_mode} Rs ${d.new_amount})</div>` : `<div class="muted">Sirf Disown save hua</div>`}
-      </div>
-    `).join('')}
+    ${myDisowns.map(d => `<div class="card" style="padding:10px;"><b>Disowned: ${d.old_sim}</b> <span class="tag tag-amber">${d.disown_mode}${d.disown_mode==='PAYMENT'?' (Rs '+d.disown_amount+')':''}</span></div>`).join('')}
   `;
 }
 
-function openCsrQuickAddSimModal() {
-  openUModal('+ Add Issued SIM', `<div class="form-group"><label>SIM Number *</label><input type="tel" id="mCsrAddSimNum"></div><button class="btn btn-primary btn-block" onclick="saveCsrQuickSim()">Add</button>`);
-}
-function saveCsrQuickSim() {
-  const num = document.getElementById('mCsrAddSimNum').value.trim();
-  if (!num) return;
-  state.sims.unshift({ sim_number: num, assigned_csr: state.user.username, status: 'Issued_To_CSR' });
-  saveLocalCache(); closeUModal(); renderApp(); showToast('Added!');
-}
-function openCsrActivateSimModal(simNum) {
-  openUModal(`✅ Active ${simNum}`, `
-    <div class="form-group"><label>Mode</label><select id="mCsrActType" onchange="toggleAmtBox('mCsrActType','mCsrActAmtBox')"><option value="FOC">FOC</option><option value="PAYMENT">Payment</option></select></div>
-    <div class="form-group" id="mCsrActAmtBox" style="display:none;"><label>Amount (Rs)</label><input type="number" id="mCsrActAmt" value="0"></div>
-    <button class="btn btn-success btn-block" onclick="confirmCsrActivateSim('${simNum}')">Confirm</button>
+function openCsrNewSimSaleModal() {
+  openUModal('🛒 New SIM Sale', `
+    <div class="form-group"><label>SIM Number *</label><input type="tel" id="mNewSaleSim"></div>
+    <div class="grid-2"><div class="form-group"><label>Mode</label><select id="mNewSaleMode" onchange="toggleAmtBox('mNewSaleMode','mNewSaleAmtBox')"><option value="FOC">FOC</option><option value="PAYMENT">Payment</option></select></div><div class="form-group" id="mNewSaleAmtBox" style="display:none;"><label>Amount (Rs)</label><input type="number" id="mNewSaleAmt" value="0"></div></div>
+    <button class="btn btn-success btn-block" onclick="saveCsrNewSimSale()">Save</button>
   `);
 }
 function toggleAmtBox(selId, boxId) {
   const el = document.getElementById(boxId);
   if (el) el.style.display = document.getElementById(selId).value === 'PAYMENT' ? 'block' : 'none';
-}
-function confirmCsrActivateSim(simNum) {
-  const type = document.getElementById('mCsrActType').value;
-  const amt = type === 'PAYMENT' ? Number(document.getElementById('mCsrActAmt')?.value || 0) : 0;
-  const s = state.sims.find(x => x.sim_number === simNum);
-  if (s) { s.status = 'Active'; s.csr_billing_type = type; s.csr_billing_amount = amt; }
-  saveLocalCache(); closeUModal(); renderApp(); showToast('Activated!');
-}
-function openCsrNewSimSaleModal() {
-  openUModal('🛒 New SIM Sale', `
-    <div class="form-group"><label>SIM Number *</label><input type="tel" id="mNewSaleSim"></div>
-    <div class="grid-2">
-      <div class="form-group"><label>Mode</label><select id="mNewSaleMode" onchange="toggleAmtBox('mNewSaleMode','mNewSaleAmtBox')"><option value="FOC">FOC</option><option value="PAYMENT">Payment</option></select></div>
-      <div class="form-group" id="mNewSaleAmtBox" style="display:none;"><label>Amount (Rs)</label><input type="number" id="mNewSaleAmt" value="0"></div>
-    </div>
-    <button class="btn btn-success btn-block" onclick="saveCsrNewSimSale()">Save Sale</button>
-  `);
 }
 function saveCsrNewSimSale() {
   const sim = document.getElementById('mNewSaleSim').value.trim();
@@ -1134,25 +1112,12 @@ function saveCsrNewSimSale() {
   const mode = document.getElementById('mNewSaleMode').value;
   const amt = mode === 'PAYMENT' ? Number(document.getElementById('mNewSaleAmt')?.value || 0) : 0;
   state.csrNewSimSales.unshift({ id: Date.now(), csr_username: state.user.username, csr_name: state.user.name, sim_number: sim, sale_mode: mode, amount: amt, tx_date: new Date().toISOString().slice(0,10) });
-  saveLocalCache(); closeUModal(); renderApp(); showToast('New SIM Sale Saved!');
+  saveLocalCache(); closeUModal(); renderApp(); showToast('Saved!');
 }
-function openCsrDisownModal(preset = '') {
+function openCsrDisownModal() {
   openUModal('⚠️ Disown SIM', `
-    <div class="form-group"><label>Disown SIM Number *</label><input type="tel" id="mDisOldSim" value="${preset}"></div>
-    <div class="grid-2">
-      <div class="form-group"><label>Disown Mode</label><select id="mDisMode" onchange="toggleAmtBox('mDisMode','mDisAmtBox')"><option value="FOC">FOC</option><option value="PAYMENT">Payment</option></select></div>
-      <div class="form-group" id="mDisAmtBox" style="display:none;"><label>Amount (Rs)</label><input type="number" id="mDisAmt" value="0"></div>
-    </div>
-    <div class="box-highlight">
-      <label><input type="checkbox" id="mDisHasNewSim" style="width:auto; margin-right:6px;" onchange="document.getElementById('mDisNewBox').style.display = this.checked ? 'block' : 'none';"> Against New SIM Sale? (Optional)</label>
-      <div id="mDisNewBox" style="display:none; margin-top:6px;">
-        <div class="form-group"><label>New SIM Number</label><input type="tel" id="mDisNewSim"></div>
-        <div class="grid-2">
-          <div class="form-group"><label>New Mode</label><select id="mDisNewMode" onchange="toggleAmtBox('mDisNewMode','mDisNewAmtBox')"><option value="FOC">FOC</option><option value="PAYMENT">Payment</option></select></div>
-          <div class="form-group" id="mDisNewAmtBox" style="display:none;"><label>New Amount (Rs)</label><input type="number" id="mDisNewAmt" value="0"></div>
-        </div>
-      </div>
-    </div>
+    <div class="form-group"><label>Disown SIM Number *</label><input type="tel" id="mDisOldSim"></div>
+    <div class="grid-2"><div class="form-group"><label>Mode</label><select id="mDisMode" onchange="toggleAmtBox('mDisMode','mDisAmtBox')"><option value="FOC">FOC</option><option value="PAYMENT">Payment</option></select></div><div class="form-group" id="mDisAmtBox" style="display:none;"><label>Amount (Rs)</label><input type="number" id="mDisAmt" value="0"></div></div>
     <button class="btn btn-warning btn-block" onclick="confirmCsrDisown()">Save Disown</button>
   `);
 }
@@ -1161,15 +1126,7 @@ function confirmCsrDisown() {
   if (!oldSim) return;
   const disMode = document.getElementById('mDisMode').value;
   const disAmt = disMode === 'PAYMENT' ? Number(document.getElementById('mDisAmt')?.value || 0) : 0;
-  const hasNew = Boolean(document.getElementById('mDisHasNewSim')?.checked);
-  const newSim = hasNew ? (document.getElementById('mDisNewSim')?.value.trim() || '') : '';
-  const newMode = hasNew ? (document.getElementById('mDisNewMode')?.value || 'FOC') : 'FOC';
-  const newAmt = (hasNew && newMode === 'PAYMENT') ? Number(document.getElementById('mDisNewAmt')?.value || 0) : 0;
-  if (hasNew && !newSim) { alert('New SIM Number likhein!'); return; }
-
-  const s = state.sims.find(x => x.sim_number === oldSim);
-  if (s) s.status = 'Disowned';
-  state.csrDisownLogs.unshift({ id: Date.now(), csr_username: state.user.username, csr_name: state.user.name, old_sim: oldSim, disown_mode: disMode, disown_amount: disAmt, new_sim_sold: hasNew, new_sim: newSim, new_mode: newMode, new_amount: newAmt, tx_date: new Date().toISOString().slice(0,10) });
+  state.csrDisownLogs.unshift({ id: Date.now(), csr_username: state.user.username, csr_name: state.user.name, old_sim: oldSim, disown_mode: disMode, disown_amount: disAmt, tx_date: new Date().toISOString().slice(0,10) });
   saveLocalCache(); closeUModal(); renderApp(); showToast('Disown Saved!');
 }
 
@@ -1185,7 +1142,7 @@ function openCsrOneByOneReplaceModal() {
   openUModal('🔁 One-by-One Replacement', `
     <div class="grid-2"><div class="form-group"><label>Customer Name</label><input type="text" id="mRepCustName"></div><div class="form-group"><label>Customer Number</label><input type="tel" id="mRepCustNum"></div></div>
     <div class="form-group"><label>Replaced SIM *</label><input type="tel" id="mRepSimNum"></div>
-    <div class="form-group"><label>Payment Collected (Rs)</label><input type="number" id="mRepPay" value="0"></div>
+    <div class="form-group"><label>Payment (Rs)</label><input type="number" id="mRepPay" value="0"></div>
     <button class="btn btn-success btn-block" onclick="saveCsrOneByOneReplace()">Save</button>
   `);
 }
@@ -1193,7 +1150,7 @@ function saveCsrOneByOneReplace() {
   const repSim = document.getElementById('mRepSimNum').value.trim();
   if (!repSim) return;
   state.csrReplacements.unshift({ id: Date.now(), csr_username: state.user.username, csr_name: state.user.name, customer_name: document.getElementById('mRepCustName').value.trim(), customer_number: document.getElementById('mRepCustNum').value.trim(), replaced_sim: repSim, payment_collected: Number(document.getElementById('mRepPay').value || 0), tx_date: new Date().toISOString().slice(0,10) });
-  saveLocalCache(); closeUModal(); renderApp(); showToast('Replacement Saved!');
+  saveLocalCache(); closeUModal(); renderApp(); showToast('Saved!');
 }
 
 function renderCsrEveningHandoverTab(el) {
@@ -1201,7 +1158,7 @@ function renderCsrEveningHandoverTab(el) {
   el.innerHTML = `
     <div class="card" style="background: linear-gradient(135deg, #0f172a, #0f766e); color:white; border:none;">
       <div style="font-size:22px; font-weight:800; color:#4ade80;">Rs ${fin.totalCollected.toLocaleString()} <span style="font-size:12px; color:#fff;">Total Collected</span></div>
-      <div class="muted" style="color:#fbbf24; margin-top:4px;">Pass Cash: <b>Rs ${fin.cashInHandWithCsr.toLocaleString()}</b> (Cash Rs ${fin.totalCashSent} + Bank Rs ${fin.totalBankSent} + Exp Rs ${fin.totalExpense})</div>
+      <div class="muted" style="color:#fbbf24; margin-top:4px;">Pass Cash: <b>Rs ${fin.cashInHandWithCsr.toLocaleString()}</b></div>
     </div>
     <button class="btn btn-accent btn-block" style="margin-bottom:10px;" onclick="openCsrEveningHandoverModal()">🏦 Sham Ko Admin Ko Send (Cash / Bank / Expense)</button>
     ${fin.handovers.map(h => `<div class="card" style="padding:10px;"><b>Total Out: Rs ${Number(h.total_sent||0).toLocaleString()}</b> (${h.tx_date})<div class="muted">Cash: Rs ${h.cash_amt} • Bank: Rs ${h.bank_amt} ${h.bank_name?'('+h.bank_name+')':''} • Exp: Rs ${h.expense_amt} ${h.expense_note?'('+h.expense_note+')':''}</div></div>`).join('')}
@@ -1210,9 +1167,8 @@ function renderCsrEveningHandoverTab(el) {
 function openCsrEveningHandoverModal() {
   openUModal('🏦 Sham Ko Admin Handover', `
     <div class="grid-2"><div class="form-group"><label>Cash (Rs)</label><input type="number" id="mHoCash" value="0"></div><div class="form-group"><label>Bank (Rs)</label><input type="number" id="mHoBankAmt" value="0"></div></div>
-    <div class="form-group"><label>Bank Name</label><input type="text" id="mHoBankName" placeholder="HBL / Meezan / JazzCash"></div>
-    <div class="form-group"><label>Expense (Rs)</label><input type="number" id="mHoExpAmt" value="0"></div>
-    <div class="form-group"><label>Expense Detail</label><input type="text" id="mHoExpNote" placeholder="Kharch ki detail"></div>
+    <div class="form-group"><label>Bank Name</label><input type="text" id="mHoBankName"></div>
+    <div class="grid-2"><div class="form-group"><label>Expense (Rs)</label><input type="number" id="mHoExpAmt" value="0"></div><div class="form-group"><label>Expense Note</label><input type="text" id="mHoExpNote"></div></div>
     <button class="btn btn-success btn-block" onclick="saveCsrEveningHandover()">Save</button>
   `);
 }
@@ -1222,46 +1178,25 @@ function saveCsrEveningHandover() {
   const e = Number(document.getElementById('mHoExpAmt').value || 0);
   if (c + b + e <= 0) return;
   state.csrEveningHandover.unshift({ id: Date.now(), csr_username: state.user.username, csr_name: state.user.name, cash_amt: c, bank_amt: b, bank_name: document.getElementById('mHoBankName').value.trim(), expense_amt: e, expense_note: document.getElementById('mHoExpNote').value.trim(), total_sent: c + b + e, tx_date: new Date().toISOString().slice(0,10) });
-  saveLocalCache(); closeUModal(); renderApp(); showToast('Sham Handover Saved!');
-}
-
-function renderAdminCsrOpsTab(el) {
-  el.innerHTML = `
-    <div class="grid-2" style="margin-bottom:10px;">
-      <button class="btn btn-primary" onclick="openAdminIssueSimToCsrModal()">📱 Issue SIM to CSR</button>
-      <button class="btn btn-accent" onclick="openAdminIssueLoadToCsrModal()">💰 Issue Load to CSR</button>
-    </div>
-    ${state.csrAccounts.map(c => {
-      const fin = getCsrFinanceSummary(c.username);
-      return `<div class="card"><b>${c.name} (@${c.username})</b> • Pass: <b>${c.password}</b><div class="muted">eSIM: ${c.esim_stock} • Data SIM: ${c.data_sim_stock} • Pass Cash: <b>Rs ${fin.cashInHandWithCsr.toLocaleString()}</b></div></div>`;
-    }).join('')}
-  `;
-}
-function openAdminIssueSimToCsrModal() {
-  openUModal('📱 Issue SIM to CSR', `<div class="form-group"><label>CSR</label><select id="mAdmCsrSel">${state.csrAccounts.map(c=>`<option value="${c.username}">${c.name}</option>`).join('')}</select></div><div class="form-group"><label>SIM *</label><input type="tel" id="mAdmCsrSim"></div><button class="btn btn-primary btn-block" onclick="saveAdminIssueSimToCsr()">Issue</button>`);
-}
-function saveAdminIssueSimToCsr() {
-  const sim = document.getElementById('mAdmCsrSim').value.trim();
-  if (!sim) return;
-  state.sims.unshift({ sim_number: sim, assigned_csr: document.getElementById('mAdmCsrSel').value, status: 'Issued_To_CSR' });
-  saveLocalCache(); closeUModal(); renderApp(); showToast('SIM Issued!');
-}
-function openAdminIssueLoadToCsrModal() {
-  openUModal('💰 Issue Load to CSR', `<div class="form-group"><label>CSR</label><select id="mAdmLoadCsrSel">${state.csrAccounts.map(c=>`<option value="${c.username}">${c.name}</option>`).join('')}</select></div><div class="form-group"><label>Amount (Rs) *</label><input type="number" id="mAdmLoadCsrAmt"></div><button class="btn btn-accent btn-block" onclick="saveAdminIssueLoadToCsr()">Issue</button>`);
-}
-function saveAdminIssueLoadToCsr() {
-  const amt = Number(document.getElementById('mAdmLoadCsrAmt').value || 0);
-  if (amt <= 0) return;
-  const u = document.getElementById('mAdmLoadCsrSel').value;
-  state.csrLoadIssued.unshift({ id: Date.now(), csr_username: u, amount: amt, tx_date: new Date().toISOString().slice(0,10) });
-  saveLocalCache(); closeUModal(); renderApp(); showToast('Load Issued!');
+  saveLocalCache(); closeUModal(); renderApp(); showToast('Saved!');
 }
 
 function renderDashboard(el, isAdmin) {
-  el.innerHTML = `<div class="section-title">📊 Territory Overview</div>` + state.rsos.map(r => {
-    const st = calcLoadStats(r.team_code);
-    return `<div class="card"><div class="card-row"><div><b>${r.name}</b> <span class="tag tag-blue">${r.team_code}</span></div><div><b>Rs ${st.rsoStockBalance.toLocaleString()}</b></div></div></div>`;
-  }).join('');
+  if (isAdmin) {
+    el.innerHTML = `
+      <div class="grid-2" style="margin-bottom:10px;">
+        <button class="btn btn-primary" onclick="switchTab('load_transfer')">💸 Load Transfer</button>
+        <button class="btn btn-indigo" onclick="switchTab('stock_transfer')">📦 Stock Transfer</button>
+      </div>
+      <div class="section-title">📊 RSO Summary</div>
+      ${state.rsos.map(r => {
+        const st = calcLoadStats(r.team_code);
+        return `<div class="card"><div class="card-row"><div><b>${r.name}</b> <span class="tag tag-blue">${r.team_code}</span><div class="muted">Data SIM: ${r.data_sim_stock || 0}</div></div><div><b>Rs ${st.rsoStockBalance.toLocaleString()}</b></div></div></div>`;
+      }).join('')}
+    `;
+  } else {
+    el.innerHTML = `<div class="section-title">📊 Territory Summary</div>` + state.rsos.map(r => `<div class="card"><b>${r.name}</b> <span class="tag tag-blue">${r.team_code}</span></div>`).join('');
+  }
 }
 
 function renderRetailersTab(el) {
