@@ -22,6 +22,8 @@
       --settle-bg: #dbeafe;
       --load: #9a3412;
       --load-bg: #ffedd5;
+      --lena: #6d28d9;
+      --lena-bg: #ede9fe;
     }
 
     * {
@@ -158,8 +160,8 @@
 
     .summary-grid-2 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
       padding: 0 14px 10px;
       background: #fff;
       border-bottom: 1px solid var(--border);
@@ -167,7 +169,7 @@
 
     .sum-box {
       border-radius: 11px;
-      padding: 7px 6px;
+      padding: 7px 5px;
       border: 1px solid var(--border);
       background: #f8fafc;
       text-align: center;
@@ -178,9 +180,10 @@
     .sum-box.bal { background: #f0fdfa; border-color: #99f6e4; }
     .sum-box.settle { background: #eff6ff; border-color: #bfdbfe; }
     .sum-box.load { background: #fff7ed; border-color: #fed7aa; }
+    .sum-box.lena { background: #f5f3ff; border-color: #ddd6fe; }
 
     .sum-val {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 900;
       margin-top: 2px;
       word-break: break-word;
@@ -191,9 +194,10 @@
     .sum-box.bal .sum-val { color: var(--primary-dark); }
     .sum-box.settle .sum-val { color: var(--settle); }
     .sum-box.load .sum-val { color: var(--load); }
+    .sum-box.lena .sum-val { color: var(--lena); }
 
     .sum-lbl {
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
       color: var(--muted);
     }
@@ -250,8 +254,8 @@
       font-weight: 900;
     }
 
-    .day-del-btn {
-      border: 1px solid #fca5a5;
+    .open-acc-btn {
+      border: 1px solid #fecaca;
       background: #fef2f2;
       color: var(--exp);
       border-radius: 9px;
@@ -312,6 +316,7 @@
     .type-pill-box.exp { background: var(--exp-bg); color: var(--exp); }
     .type-pill-box.settle { background: var(--settle-bg); color: var(--settle); }
     .type-pill-box.load { background: var(--load-bg); color: var(--load); }
+    .type-pill-box.lena { background: var(--lena-bg); color: var(--lena); }
 
     .save-btn {
       width: 100%;
@@ -394,6 +399,7 @@
     .dd-amt.exp { color: var(--exp); }
     .dd-amt.settle { color: var(--settle); }
     .dd-amt.load { color: var(--load); }
+    .dd-amt.lena { color: var(--lena); }
 
     .dd-panel {
       display: none;
@@ -490,6 +496,7 @@
     .badge.exp { background: var(--exp-bg); color: var(--exp); }
     .badge.settle { background: var(--settle-bg); color: var(--settle); }
     .badge.load { background: var(--load-bg); color: var(--load); }
+    .badge.lena { background: var(--lena-bg); color: var(--lena); }
 
     .empty {
       text-align: center;
@@ -609,7 +616,7 @@
 
     <div class="summary-grid-2">
       <div class="sum-box settle">
-        <div class="sum-lbl">Admin Ko Diya</div>
+        <div class="sum-lbl">Admin Diya</div>
         <div id="sumAdminPaid" class="sum-val">Rs 0</div>
       </div>
       <div class="sum-box bal">
@@ -620,6 +627,10 @@
         <div class="sum-lbl">Load Leya</div>
         <div id="sumAdminLoad" class="sum-val">Rs 0</div>
       </div>
+      <div class="sum-box lena">
+        <div class="sum-lbl">Lena (Udhar)</div>
+        <div id="sumLena" class="sum-val">Rs 0</div>
+      </div>
     </div>
 
     <div id="errBanner" class="banner"></div>
@@ -628,9 +639,12 @@
       <!-- AAJ KA KHATA VIEW -->
       <section id="viewKhata" class="view active">
         <form class="card" onsubmit="addEntry(event)">
-          <h2 class="card-title">Nayi Entry Darj Karein</h2>
+          <div class="card-hdr-row">
+            <h2 class="card-title">Nayi Entry Darj Karein</h2>
+            <button type="button" class="open-acc-btn" onclick="openNewExpenseAccount()">+ Kharcha Account</button>
+          </div>
 
-          <label for="optionSelect" class="lbl">Option / Cheez</label>
+          <label for="optionSelect" class="lbl">Option / Account</label>
           <select id="optionSelect" class="sel" onchange="syncOptionType()">
             <optgroup label="Aamad">
               <option value="Easy Sale|income">Easy Sale</option>
@@ -640,10 +654,13 @@
               <option value="E Sim Replacement|income">E Sim Replacement</option>
               <option value="Other Aamad|income">Other Aamad (Khud Likhein Kis Liye)</option>
             </optgroup>
-            <optgroup label="Kharcha">
+            <optgroup id="expenseOptGroup" label="Kharcha Accounts">
               <option value="Easy Load Leya|expense">Easy Load Leya</option>
               <option value="Load Leya|expense">Load Leya</option>
               <option value="Other Kharcha|expense">Other Kharcha (Khud Likhein Kis Liye)</option>
+            </optgroup>
+            <optgroup label="Lena (Udhar / Credit Leya)">
+              <option value="Lena (Udhar Leya)|lena">Lena (Udhar / Credit Leya)</option>
             </optgroup>
             <optgroup label="Admin Ko Cash / Bank Diya">
               <option value="Admin Cash Diya|admin_paid">Admin Cash Diya</option>
@@ -678,8 +695,7 @@
 
         <div class="card">
           <div class="card-hdr-row">
-            <h2 class="card-title">Option Wise Drill-Down</h2>
-            <button type="button" class="day-del-btn" onclick="openDeleteDayModal()">Delete Day All</button>
+            <h2 class="card-title">Option Wise Drill-Down (One by One)</h2>
           </div>
           <div id="drillDownList"></div>
         </div>
@@ -693,18 +709,6 @@
             <input id="histDate" type="date" value="2026-12-17" class="inp" onchange="renderAll()" />
             <select id="histOption" class="sel" onchange="renderAll()">
               <option value="all">Sab Options</option>
-              <option value="Easy Sale">Easy Sale</option>
-              <option value="Easy Load Leya">Easy Load Leya</option>
-              <option value="Load Sale">Load Sale</option>
-              <option value="Load Leya">Load Leya</option>
-              <option value="Sim Replacement">Sim Replacement</option>
-              <option value="Sim Disown">Sim Disown</option>
-              <option value="E Sim Replacement">E Sim Replacement</option>
-              <option value="Other Aamad">Other Aamad</option>
-              <option value="Other Kharcha">Other Kharcha</option>
-              <option value="Admin Cash Diya">Admin Cash Diya</option>
-              <option value="Admin Bank Diya">Admin Bank Diya</option>
-              <option value="Admin Load Leya">Admin Load Leya</option>
             </select>
           </div>
           <div class="quick-row">
@@ -716,13 +720,27 @@
 
         <div class="card">
           <div class="card-hdr-row">
-            <h2 class="card-title">History Records</h2>
-            <button type="button" class="day-del-btn" onclick="openDeleteDayModal()">Delete Day All</button>
+            <h2 class="card-title">History Records (Edit / Delete One by One)</h2>
           </div>
           <div id="historyList"></div>
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- NEW KHARCHA ACCOUNT MODAL -->
+  <div id="newAccModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <span>Naya Kharcha Account Open Karein</span>
+        <button type="button" class="hdr-btn" onclick="closeNewExpenseAccount()">Close</button>
+      </div>
+      <form style="padding:14px;" onsubmit="createExpenseAccount(event)">
+        <label for="newAccName" class="lbl">Kharcha Account Ka Naam</label>
+        <input id="newAccName" type="text" class="inp" placeholder="e.g. Shop Rent, Bijli Bill, Chai / Khana..." required />
+        <button type="submit" class="save-btn">Add Kharcha Account</button>
+      </form>
+    </div>
   </div>
 
   <!-- EDIT ENTRY MODAL -->
@@ -735,7 +753,7 @@
       <form style="padding:14px;" onsubmit="saveEdit(event)">
         <input type="hidden" id="editId" />
 
-        <label for="editOptionSelect" class="lbl">Option / Cheez</label>
+        <label for="editOptionSelect" class="lbl">Option / Account</label>
         <select id="editOptionSelect" class="sel">
           <optgroup label="Aamad">
             <option value="Easy Sale|income">Easy Sale</option>
@@ -745,10 +763,13 @@
             <option value="E Sim Replacement|income">E Sim Replacement</option>
             <option value="Other Aamad|income">Other Aamad</option>
           </optgroup>
-          <optgroup label="Kharcha">
+          <optgroup id="editExpenseOptGroup" label="Kharcha Accounts">
             <option value="Easy Load Leya|expense">Easy Load Leya</option>
             <option value="Load Leya|expense">Load Leya</option>
             <option value="Other Kharcha|expense">Other Kharcha</option>
+          </optgroup>
+          <optgroup label="Lena (Udhar / Credit Leya)">
+            <option value="Lena (Udhar Leya)|lena">Lena (Udhar / Credit Leya)</option>
           </optgroup>
           <optgroup label="Admin Ko Cash / Bank Diya">
             <option value="Admin Cash Diya|admin_paid">Admin Cash Diya</option>
@@ -774,31 +795,28 @@
         <input id="editNote" type="text" class="inp" placeholder="Detail / kis liye..." />
 
         <label for="editByNote" class="lbl">Kis Ne Edit Kiya & Wajah (Note)</label>
-        <input id="editByNote" type="text" class="inp" placeholder="e.g. Ali ne raqam/load update kiya..." required />
+        <input id="editByNote" type="text" class="inp" placeholder="e.g. Ali ne edit kiya..." required />
 
         <button type="submit" id="editSaveBtn" class="save-btn">Update Entry</button>
       </form>
     </div>
   </div>
 
-  <!-- DELETE SINGLE OR DAY MODAL WITH WHO/NOTE -->
+  <!-- SINGLE DELETE MODAL WITH WHO/NOTE -->
   <div id="deleteModal" class="modal-bg">
     <div class="modal-box">
       <div class="modal-hdr">
-        <span id="delModalTitle">Delete Entry</span>
+        <span>Delete Entry</span>
         <button type="button" class="hdr-btn" onclick="closeDeleteModal()">Close</button>
       </div>
-      <form style="padding:14px;" onsubmit="confirmDeleteAction(event)">
-        <input type="hidden" id="delMode" value="single" />
+      <form style="padding:14px;" onsubmit="confirmSingleDelete(event)">
         <input type="hidden" id="delTargetId" value="" />
-        <input type="hidden" id="delTargetDate" value="" />
-
         <div id="delDesc" style="font-size:12px; margin-bottom:10px; color:var(--text); font-weight:700;"></div>
 
         <label for="delByNote" class="lbl">Kis Ne Delete Kiya & Wajah (Note)</label>
         <input id="delByNote" type="text" class="inp" placeholder="e.g. Ghalat entry thi, Ali ne delete kiya..." required />
 
-        <button type="submit" id="delConfirmBtn" class="danger-btn">Confirm Delete</button>
+        <button type="submit" id="delConfirmBtn" class="danger-btn">Delete Entry</button>
       </form>
     </div>
   </div>
@@ -843,17 +861,19 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
     const TABLE = "daily_khata";
     const DEFAULT_TODAY = "2026-12-17";
+    const STORAGE_ACC_KEY = "daily_khata_custom_expense_accounts_v1";
 
-    const OPTIONS_ORDER = [
+    const BASE_OPTIONS = [
       "Easy Sale",
-      "Easy Load Leya",
       "Load Sale",
-      "Load Leya",
       "Sim Replacement",
       "Sim Disown",
       "E Sim Replacement",
       "Other Aamad",
+      "Easy Load Leya",
+      "Load Leya",
       "Other Kharcha",
+      "Lena (Udhar Leya)",
       "Admin Cash Diya",
       "Admin Bank Diya",
       "Admin Load Leya"
@@ -864,11 +884,28 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       : null;
 
     let entries = [];
+    let customExpenseAccounts = loadSavedExpenseAccounts();
     let currentMode = "khata";
     let userClearedHistoryDate = false;
     const openDrillKeys = new Set();
     const openHistoryIds = new Set();
     let toastTimer = null;
+
+    function loadSavedExpenseAccounts() {
+      try {
+        const raw = localStorage.getItem(STORAGE_ACC_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr.filter(Boolean) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveExpenseAccounts() {
+      try {
+        localStorage.setItem(STORAGE_ACC_KEY, JSON.stringify(customExpenseAccounts));
+      } catch (_) {}
+    }
 
     function todayISO() {
       const d = new Date();
@@ -929,6 +966,62 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       document.getElementById("statusText").textContent = "Live connected";
     }
 
+    function rebuildAccountSelects(selectValueToSet = "") {
+      const addGrp = document.getElementById("expenseOptGroup");
+      const editGrp = document.getElementById("editExpenseOptGroup");
+      const histSel = document.getElementById("histOption");
+
+      const baseExpense = ["Easy Load Leya", "Load Leya", "Other Kharcha"];
+      const allExpense = [...baseExpense, ...customExpenseAccounts.filter((a) => !baseExpense.includes(a))];
+
+      const expHtml = allExpense
+        .map((acc) => `<option value="${esc(acc)}|expense">${esc(acc)}</option>`)
+        .join("");
+
+      if (addGrp) addGrp.innerHTML = expHtml;
+      if (editGrp) editGrp.innerHTML = expHtml;
+
+      const allOptions = [
+        ...BASE_OPTIONS,
+        ...customExpenseAccounts.filter((a) => !BASE_OPTIONS.includes(a))
+      ];
+      if (histSel) {
+        const curHist = histSel.value || "all";
+        histSel.innerHTML =
+          `<option value="all">Sab Options</option>` +
+          allOptions.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("");
+        histSel.value = Array.from(histSel.options).some((o) => o.value === curHist) ? curHist : "all";
+      }
+
+      if (selectValueToSet) {
+        document.getElementById("optionSelect").value = selectValueToSet;
+      }
+      syncOptionType();
+    }
+
+    function openNewExpenseAccount() {
+      document.getElementById("newAccName").value = "";
+      document.getElementById("newAccModal").classList.add("show");
+    }
+
+    function closeNewExpenseAccount() {
+      document.getElementById("newAccModal").classList.remove("show");
+    }
+
+    function createExpenseAccount(ev) {
+      ev.preventDefault();
+      const name = document.getElementById("newAccName").value.trim();
+      if (!name) return;
+
+      if (!customExpenseAccounts.includes(name) && !BASE_OPTIONS.includes(name)) {
+        customExpenseAccounts.push(name);
+        saveExpenseAccounts();
+      }
+      rebuildAccountSelects(`${name}|expense`);
+      closeNewExpenseAccount();
+      showToast(`Kharcha account "${name}" open ho gaya`);
+    }
+
     function getSelectedOption() {
       const val = document.getElementById("optionSelect").value || "Easy Sale|income";
       const [category, type] = val.split("|");
@@ -945,9 +1038,9 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const noteLbl = document.getElementById("noteLabel");
       const noteInp = document.getElementById("noteInput");
 
-      if (opt.category.startsWith("Other")) {
-        noteLbl.textContent = `Kis Liye (${opt.category}) — Khud Type Karein`;
-        noteInp.placeholder = "Likhein ke yeh raqam kis liye aayi ya gayi...";
+      if (opt.category.startsWith("Other") || opt.type === "lena") {
+        noteLbl.textContent = `Kis Liye / Kis Se (${opt.category}) — Khud Type Karein`;
+        noteInp.placeholder = "Likhein ke kis se / kis liye leya ya diya...";
       } else {
         noteLbl.textContent = "Kis Liye / Detail (Optional)";
         noteInp.placeholder = "Customer / Cash / Bank / Load detail...";
@@ -957,6 +1050,10 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
         box.className = "type-pill-box exp";
         box.firstElementChild.textContent = "Hisab: Kharcha (Aamad Mein Se Minus)";
         tag.textContent = "KHARCHA";
+      } else if (opt.type === "lena") {
+        box.className = "type-pill-box lena";
+        box.firstElementChild.textContent = "Hisab: Lena (Udhar / Credit Leya)";
+        tag.textContent = "LENA";
       } else if (opt.type === "admin_paid") {
         box.className = "type-pill-box settle";
         box.firstElementChild.textContent = "Hisab: Admin Ko Diya Gaya";
@@ -1027,7 +1124,13 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const combo = `${item.category}|${inferredType}`;
       const sel = document.getElementById("editOptionSelect");
       const hasOption = Array.from(sel.options).some((o) => o.value === combo);
-      sel.value = hasOption ? combo : "Other Aamad|income";
+      if (!hasOption && inferredType === "expense") {
+        const opt = document.createElement("option");
+        opt.value = combo;
+        opt.textContent = item.category;
+        document.getElementById("editExpenseOptGroup").appendChild(opt);
+      }
+      sel.value = Array.from(sel.options).some((o) => o.value === combo) ? combo : "Other Aamad|income";
       document.getElementById("editAmount").value = item.amount;
       document.getElementById("editDate").value = item.entry_date || todayISO();
       document.getElementById("editNote").value = item.note || "";
@@ -1104,34 +1207,9 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     function openSingleDeleteModal(id) {
       const item = entries.find((x) => String(x.id) === String(id));
       if (!item) return;
-      document.getElementById("delMode").value = "single";
       document.getElementById("delTargetId").value = item.id;
-      document.getElementById("delTargetDate").value = item.entry_date || "";
-      document.getElementById("delModalTitle").textContent = "Delete Entry";
       document.getElementById("delDesc").textContent =
         `Entry delete karein: ${item.category} (${fmtRs(item.amount)})`;
-      document.getElementById("delByNote").value = "";
-      document.getElementById("deleteModal").classList.add("show");
-    }
-
-    function openDeleteDayModal() {
-      const targetDate =
-        currentMode === "history"
-          ? (document.getElementById("histDate").value || todayISO())
-          : (document.getElementById("dateInput").value || todayISO());
-
-      const dayCount = entries.filter((x) => x.entry_date === targetDate).length;
-      if (!dayCount) {
-        showToast(`${targetDate} ke liye koi entry nahi hai`);
-        return;
-      }
-
-      document.getElementById("delMode").value = "day";
-      document.getElementById("delTargetId").value = "";
-      document.getElementById("delTargetDate").value = targetDate;
-      document.getElementById("delModalTitle").textContent = "Delete Day All Entries";
-      document.getElementById("delDesc").textContent =
-        `Kya aap ${targetDate} ki sab (${dayCount}) entries delete karna chahte hain?`;
       document.getElementById("delByNote").value = "";
       document.getElementById("deleteModal").classList.add("show");
     }
@@ -1140,11 +1218,9 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       document.getElementById("deleteModal").classList.remove("show");
     }
 
-    async function confirmDeleteAction(ev) {
+    async function confirmSingleDelete(ev) {
       ev.preventDefault();
-      const mode = document.getElementById("delMode").value;
       const id = document.getElementById("delTargetId").value;
-      const targetDate = document.getElementById("delTargetDate").value;
       const byNote = document.getElementById("delByNote").value.trim();
 
       const btn = document.getElementById("delConfirmBtn");
@@ -1152,43 +1228,25 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       btn.textContent = "Deleting...";
 
       try {
-        if (mode === "day") {
-          const prev = [...entries];
-          entries = entries.filter((x) => x.entry_date !== targetDate);
-          renderAll();
+        const prev = [...entries];
+        entries = entries.filter((x) => String(x.id) !== String(id));
+        openHistoryIds.delete(String(id));
+        renderAll();
 
-          if (db) {
-            const { error } = await db.from(TABLE).delete().eq("entry_date", targetDate);
-            if (error) {
-              entries = prev;
-              renderAll();
-              showToast("Day delete fail hua");
-              return;
-            }
+        if (db) {
+          const { error } = await db.from(TABLE).delete().eq("id", id);
+          if (error) {
+            entries = prev;
+            renderAll();
+            showToast("Delete fail hua");
+            return;
           }
-          closeDeleteModal();
-          showToast(`${targetDate} ki sab entries delete (${byNote})`);
-        } else {
-          const prev = [...entries];
-          entries = entries.filter((x) => String(x.id) !== String(id));
-          openHistoryIds.delete(String(id));
-          renderAll();
-
-          if (db) {
-            const { error } = await db.from(TABLE).delete().eq("id", id);
-            if (error) {
-              entries = prev;
-              renderAll();
-              showToast("Delete fail hua");
-              return;
-            }
-          }
-          closeDeleteModal();
-          showToast(`Entry delete ho gayi (${byNote})`);
         }
+        closeDeleteModal();
+        showToast(`Entry delete ho gayi (${byNote})`);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Confirm Delete";
+        btn.textContent = "Delete Entry";
       }
     }
 
@@ -1208,6 +1266,18 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       }
       clearBanner();
       entries = data || [];
+
+      const loadedExpCats = entries
+        .filter((x) => x.entry_type === "expense" && x.category)
+        .map((x) => x.category);
+      for (const c of loadedExpCats) {
+        if (!BASE_OPTIONS.includes(c) && !customExpenseAccounts.includes(c)) {
+          customExpenseAccounts.push(c);
+        }
+      }
+      saveExpenseAccounts();
+      rebuildAccountSelects();
+
       renderAll();
       if (showMsg) showToast("Synced");
     }
@@ -1296,11 +1366,14 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       let exp = 0;
       let adminPaid = 0;
       let adminLoad = 0;
+      let lena = 0;
 
       for (const item of scoped) {
         const amt = Number(item.amount || 0);
         if (item.entry_type === "expense") {
           exp += amt;
+        } else if (item.entry_type === "lena") {
+          lena += amt;
         } else if (item.entry_type === "admin_paid") {
           adminPaid += amt;
         } else if (item.entry_type === "admin_load" || item.category === "Admin Load Leya") {
@@ -1319,10 +1392,12 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       document.getElementById("sumAdminPaid").textContent = fmtRs(adminPaid);
       document.getElementById("sumLeftAfterAdmin").textContent = fmtRs(abhiBacha);
       document.getElementById("sumAdminLoad").textContent = fmtRs(adminLoad);
+      document.getElementById("sumLena").textContent = fmtRs(lena);
     }
 
     function badgeForItem(item) {
       if (item.entry_type === "expense") return `<span class="badge exp">Kharcha</span>`;
+      if (item.entry_type === "lena") return `<span class="badge lena">Lena</span>`;
       if (item.entry_type === "admin_paid") {
         const isCash = String(item.category || "").toLowerCase().includes("cash");
         return `<span class="badge settle">${isCash ? "Cash Diya" : "Bank Diya"}</span>`;
@@ -1335,6 +1410,7 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
 
     function amtClassForType(type, category) {
       if (type === "expense") return "exp";
+      if (type === "lena") return "lena";
       if (type === "admin_paid") return "settle";
       if (type === "admin_load" || category === "Admin Load Leya") return "load";
       return "inc";
@@ -1361,8 +1437,8 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       }
 
       const orderedKeys = [
-        ...OPTIONS_ORDER.filter((k) => grouped[k]),
-        ...Object.keys(grouped).filter((k) => !OPTIONS_ORDER.includes(k))
+        ...BASE_OPTIONS.filter((k) => grouped[k]),
+        ...Object.keys(grouped).filter((k) => !BASE_OPTIONS.includes(k))
       ];
 
       if (!orderedKeys.length) {
@@ -1486,7 +1562,7 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       if (!userClearedHistoryDate) {
         document.getElementById("histDate").value = t;
       }
-      syncOptionType();
+      rebuildAccountSelects();
       renderAll();
       loadEntries(false);
 
