@@ -4,174 +4,1317 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Ufone Package Hub — Admin & Retailer</title>
-
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            ufone: {
-              50: '#fff6f0',
-              100: '#ffeadb',
-              200: '#ffd2b5',
-              300: '#ffb185',
-              400: '#ff8a4c',
-              500: '#F37021',
-              600: '#d95812',
-              700: '#b4420e',
-              800: '#903513',
-              900: '#742d13',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <style>
-    html, body {
-      font-family: 'Inter', system-ui, sans-serif;
+    :root {
+      --ufone: #f37021;
+      --ufone-dark: #c9530c;
+      --ufone-soft: #fff4ec;
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --err: #b91c1c;
+      --err-bg: #fee2e2;
+    }
+
+    * {
+      box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      background-color: #f1f5f9;
     }
 
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
     }
-    ::-webkit-scrollbar-track {
+
+    body {
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (min-width: 520px) {
+      body {
+        padding: 20px 12px;
+      }
+      .app-shell {
+        min-height: 780px;
+        border-radius: 28px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--ufone) 0%, var(--ufone-dark) 100%);
+      color: #fff;
+      padding: 16px 16px 14px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 11px;
+      opacity: 0.95;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #86efac;
+      display: inline-block;
+    }
+
+    .dot.offline {
+      background: #fca5a5;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    .switcher {
+      margin-top: 12px;
+      background: rgba(0, 0, 0, 0.18);
+      padding: 4px;
+      border-radius: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .switch-btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
       background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-
-    @keyframes slideUpFade {
-      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
-      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-    }
-    .toast-enter {
-      animation: slideUpFade 0.22s ease-out forwards;
+      color: rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
-    @keyframes livePulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
+    .switch-btn.active {
+      background: #fff;
+      color: var(--ufone-dark);
     }
-    .live-dot {
-      animation: livePulse 1.8s ease-in-out infinite;
+
+    .badge {
+      background: #fde047;
+      color: #0f172a;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat-box {
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .stat-box.pending { background: #fffbeb; border-color: #fde68a; }
+    .stat-box.done { background: #f0fdf4; border-color: #bbf7d0; }
+
+    .stat-num {
+      font-size: 17px;
+      font-weight: 900;
+      line-height: 1.1;
+    }
+
+    .stat-box.pending .stat-num { color: var(--warn); }
+    .stat-box.done .stat-num { color: var(--ok); }
+
+    .stat-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .banner {
+      margin: 10px 16px 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--err-bg);
+      border: 1px solid #fecaca;
+      color: var(--err);
+      font-size: 11px;
+      line-height: 1.4;
+      display: none;
+    }
+
+    .banner.show {
+      display: block;
+    }
+
+    .banner-btn {
+      margin-top: 6px;
+      background: var(--err);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .main {
+      flex: 1;
+      padding: 14px 16px 84px;
+      overflow-y: auto;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .card-sub {
+      margin: 0 0 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .prefix-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+    }
+
+    .prefix-row label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .prefix-row input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ufone-dark);
+      background: #fff;
+      min-width: 0;
+    }
+
+    textarea.excel-box {
+      width: 100%;
+      min-height: 112px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      background: #f8fafc;
+      color: var(--text);
+      resize: vertical;
+    }
+
+    textarea.excel-box:focus,
+    input:focus {
+      outline: 2px solid rgba(243, 112, 33, 0.25);
+      border-color: var(--ufone);
+      background: #fff;
+    }
+
+    .preview-box {
+      margin-top: 10px;
+      background: var(--ufone-soft);
+      border: 1px solid #fed7aa;
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: none;
+    }
+
+    .preview-box.show {
+      display: block;
+    }
+
+    .preview-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ufone-dark);
+      margin-bottom: 6px;
+    }
+
+    .preview-list {
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .preview-item {
+      background: #fff;
+      border: 1px solid #ffedd5;
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      gap: 8px;
+    }
+
+    .preview-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--ufone-dark);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, var(--ufone) 0%, var(--ufone-dark) 100%);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 12px;
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-danger-sm {
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 5px 9px;
+      background: #fef2f2;
+      color: var(--err);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .section-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 4px 2px 8px;
+    }
+
+    .section-top h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .filters-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+
+    .filter-tab {
+      border: 0;
+      border-radius: 9px;
+      padding: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .filter-tab.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .search-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      background: #f8fafc;
+    }
+
+    .order-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .order-card.done {
+      background: #fafffc;
+      border-color: #bbf7d0;
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .order-num {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .pill.pending {
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    .pill.done {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+
+    .order-time {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .ussd-strip {
+      margin: 8px 0;
+      background: #0f172a;
+      color: #fde047;
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      word-break: break-all;
+    }
+
+    .ussd-tag {
+      font-size: 9px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .action-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 7px;
+    }
+
+    .action-grid-3 {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 7px;
+    }
+
+    .act-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 11px;
+      padding: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .act-btn.code {
+      background: var(--ufone-soft);
+      border-color: #fed7aa;
+      color: var(--ufone-dark);
+    }
+
+    .act-btn.dial {
+      background: linear-gradient(135deg, var(--ufone) 0%, var(--ufone-dark) 100%);
+      border: 0;
+      color: #fff;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .act-btn.done-btn {
+      background: #16a34a;
+      border: 0;
+      color: #fff;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .act-btn.undo-btn {
+      background: #fef3c7;
+      border-color: #fde68a;
+      color: #92400e;
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .act-btn.del {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: var(--err);
+    }
+
+    .empty-state {
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .bottom-nav {
+      position: sticky;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 6px 10px;
+      gap: 8px;
+      z-index: 15;
+    }
+
+    .nav-btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      background: var(--ufone-soft);
+      color: var(--ufone-dark);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 60;
+      display: none;
+      max-width: 90%;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .modal-head {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .modal-body {
+      padding: 14px;
+    }
+
+    .sql-pre {
+      background: #020617;
+      color: #86efac;
+      padding: 10px;
+      border-radius: 12px;
+      font-size: 10px;
+      line-height: 1.45;
+      overflow-x: auto;
+      margin: 0 0 10px;
     }
   </style>
 </head>
-<body class="text-slate-900 antialiased min-h-screen flex justify-center sm:py-6 sm:px-4">
-
-  <!-- Mobile App Shell Container -->
-  <div class="w-full max-w-[480px] min-h-screen sm:min-h-[820px] sm:max-h-[900px] bg-slate-50 sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-200/80 flex flex-col relative overflow-hidden">
-
-    <!-- Top App Header -->
-    <header class="bg-gradient-to-br from-ufone-500 via-ufone-500 to-ufone-600 text-white px-4 pt-5 pb-4 shadow-md z-20 shrink-0">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
-            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-base font-extrabold tracking-tight leading-tight truncate">Ufone Package Hub</h1>
-            <div class="flex items-center gap-1.5 mt-0.5">
-              <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-300 live-dot"></span>
-              <span id="liveStatusText" class="text-[11px] font-medium text-white/90 truncate">Connecting live...</span>
-            </div>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="header-top">
+        <div class="brand">
+          <h1>Ufone Package Hub</h1>
+          <div class="status-row">
+            <span id="statusDot" class="dot"></span>
+            <span id="statusText">Ready</span>
           </div>
         </div>
-
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button
-            id="btnOpenSqlHeader"
-            type="button"
-            onclick="openSqlModal()"
-            title="Supabase Setup SQL"
-            class="px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-[11px] font-semibold border border-white/20 flex items-center gap-1"
-          >
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4 8 4s8-1.79 8-4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-            </svg>
-            <span class="hidden min-[380px]:inline">SQL</span>
-          </button>
-          <button
-            id="btnRefresh"
-            type="button"
-            onclick="fetchOrders(true)"
-            title="Refresh Orders"
-            class="p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition border border-white/20"
-          >
-            <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-            </svg>
-          </button>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" onclick="openSqlModal()">SQL</button>
+          <button type="button" class="icon-btn" onclick="fetchOrders(true)">Sync</button>
         </div>
       </div>
 
-      <!-- Segmented Role Switcher -->
-      <div class="mt-4 bg-black/15 p-1 rounded-2xl grid grid-cols-2 gap-1 backdrop-blur-sm">
-        <button
-          id="tabAdmin"
-          type="button"
-          onclick="switchView('admin')"
-          class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-ufone-600 shadow-sm"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-          </svg>
+      <div class="switcher">
+        <button type="button" id="tabAdmin" class="switch-btn active" onclick="switchView('admin')">
           Admin Portal
         </button>
-        <button
-          id="tabRetailer"
-          type="button"
-          onclick="switchView('retailer')"
-          class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-white/90 hover:bg-white/10"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-          </svg>
-          Retailer Portal
-          <span id="retailerBadge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-300 text-slate-900">0</span>
+        <button type="button" id="tabRetailer" class="switch-btn" onclick="switchView('retailer')">
+          Retailer Portal <span id="topBadge" class="badge" style="display:none;">0</span>
         </button>
       </div>
     </header>
 
-    <!-- Quick Stats Bar -->
-    <section class="px-4 py-3 bg-white border-b border-slate-200/80 shrink-0">
-      <div class="grid grid-cols-3 gap-2">
-        <div class="bg-amber-50 border border-amber-200/70 rounded-2xl p-2.5 text-center">
-          <div id="statPending" class="text-lg font-extrabold text-amber-600 leading-none">0</div>
-          <div class="text-[11px] font-semibold text-amber-700/80 mt-1">Pending</div>
-        </div>
-        <div class="bg-emerald-50 border border-emerald-200/70 rounded-2xl p-2.5 text-center">
-          <div id="statDone" class="text-lg font-extrabold text-emerald-600 leading-none">0</div>
-          <div class="text-[11px] font-semibold text-emerald-700/80 mt-1">Completed</div>
-        </div>
-        <div class="bg-slate-100 border border-slate-200/80 rounded-2xl p-2.5 text-center">
-          <div id="statTotal" class="text-lg font-extrabold text-slate-800 leading-none">0</div>
-          <div class="text-[11px] font-semibold text-slate-500 mt-1">Total Orders</div>
-        </div>
+    <div class="stats">
+      <div class="stat-box pending">
+        <div id="statPending" class="stat-num">0</div>
+        <div class="stat-lbl">Pending</div>
       </div>
-    </section>
+      <div class="stat-box done">
+        <div id="statDone" class="stat-num">0</div>
+        <div class="stat-lbl">Done</div>
+      </div>
+      <div class="stat-box">
+        <div id="statTotal" class="stat-num">0</div>
+        <div class="stat-lbl">Total</div>
+      </div>
+    </div>
 
-    <!-- Missing Table / Connection Warning Banner -->
-    <div id="dbErrorBanner" class="hidden mx-4 mt-3 bg-rose-50
+    <div id="errBanner" class="banner">
+      <strong id="errTitle">Database Notice</strong>
+      <div id="errMsg"></div>
+      <button type="button" class="banner-btn" onclick="openSqlModal()">View Setup SQL</button>
+    </div>
+
+    <main class="main">
+      <!-- ADMIN PANEL -->
+      <section id="panelAdmin" class="panel active">
+        <div class="card">
+          <h2 class="card-title">Paste Numbers from Excel</h2>
+          <p class="card-sub">Paste numbers line-by-line, separated by space, comma, or tab.</p>
+
+          <div class="prefix-row">
+            <label for="ussdPrefix">Code Prefix:</label>
+            <input id="ussdPrefix" type="text" value="*9090*2*3*" oninput="updatePreview()" />
+          </div>
+
+          <textarea
+            id="excelInput"
+            class="excel-box"
+            oninput="updatePreview()"
+            placeholder="03331234567&#10;03349876543&#10;03315556667"
+          ></textarea>
+
+          <div id="previewBox" class="preview-box">
+            <div class="preview-head">
+              <span>Ready: <span id="previewCount">0</span></span>
+              <span>Format: PREFIX + NUMBER + #</span>
+            </div>
+            <div id="previewList" class="preview-list"></div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="btnSend" class="btn-primary" onclick="sendOrders()">
+              Send to Retailer
+            </button>
+            <button type="button" class="btn-secondary" onclick="clearExcelInput()">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="section-top">
+          <h2>Sent Requests</h2>
+          <button type="button" class="btn-danger-sm" onclick="clearDoneOrders()">Clear Done</button>
+        </div>
+
+        <div class="card" style="padding:10px;">
+          <div class="filters-3">
+            <button type="button" data-f="all" class="filter-tab active" onclick="setAdminFilter('all')">All</button>
+            <button type="button" data-f="pending" class="filter-tab" onclick="setAdminFilter('pending')">Pending</button>
+            <button type="button" data-f="done" class="filter-tab" onclick="setAdminFilter('done')">Done</button>
+          </div>
+          <input id="searchBox" type="text" class="search-input" oninput="renderAll()" placeholder="Search number or code..." />
+        </div>
+
+        <div id="adminList"></div>
+      </section>
+
+      <!-- RETAILER PANEL -->
+      <section id="panelRetailer" class="panel">
+        <div class="section-top">
+          <h2>Retailer Live Queue</h2>
+          <span class="pill pending">Auto Sync</span>
+        </div>
+
+        <div class="action-grid-2" style="margin-bottom:10px;">
+          <button type="button" id="retBtnPending" class="act-btn code" onclick="setRetailerFilter('pending')">
+            Pending Only
+          </button>
+          <button type="button" id="retBtnAll" class="act-btn" onclick="setRetailerFilter('all')">
+            All History
+          </button>
+        </div>
+
+        <div id="retailerList"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button type="button" id="navAdmin" class="nav-btn active" onclick="switchView('admin')">Admin</button>
+      <button type="button" id="navRetailer" class="nav-btn" onclick="switchView('retailer')">Retailer</button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="sqlModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Supabase SQL Setup</span>
+        <button type="button" class="icon-btn" onclick="closeSqlModal()">Close</button>
+      </div>
+      <div class="modal-body">
+        <pre id="sqlText" class="sql-pre">create table if not exists public.package_orders (
+  id uuid default gen_random_uuid() primary key,
+  number text not null,
+  ussd_code text not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+grant usage on schema public to anon, authenticated;
+grant all on table public.package_orders to anon, authenticated;
+
+alter table public.package_orders enable row level security;
+
+drop policy if exists "Allow all access" on public.package_orders;
+create policy "Allow all access"
+  on public.package_orders for all to anon, authenticated
+  using (true) with check (true);
+
+alter publication supabase_realtime add table public.package_orders;</pre>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="copySql()">Copy SQL</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://rrudxizhsgfpmlfigqfy.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
+    const TABLE = "package_orders";
+
+    let db = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === "function") {
+        db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch (e) {
+      db = null;
+    }
+
+    let orders = [];
+    let currentView = "admin";
+    let adminFilter = "all";
+    let retailerFilter = "pending";
+    let toastTimeout = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function setBanner(title, msg) {
+      const b = document.getElementById("errBanner");
+      document.getElementById("errTitle").textContent = title;
+      document.getElementById("errMsg").textContent = msg;
+      b.classList.add("show");
+      document.getElementById("statusDot").classList.add("offline");
+      document.getElementById("statusText").textContent = "Check setup";
+    }
+
+    function clearBanner() {
+      document.getElementById("errBanner").classList.remove("show");
+      document.getElementById("statusDot").classList.remove("offline");
+      document.getElementById("statusText").textContent = "Connected";
+    }
+
+    function normalizeRow(r) {
+      return {
+        ...r,
+        number: r.number ?? r.phone_number ?? "",
+        ussd_code: r.ussd_code ?? "",
+        status: r.status === "done" ? "done" : "pending"
+      };
+    }
+
+    function cleanNumber(raw) {
+      let d = String(raw || "").replace(/\D/g, "");
+      if (d.startsWith("92") && d.length === 12) d = "0" + d.slice(2);
+      if (d.length === 10 && d.startsWith("3")) d = "0" + d;
+      return d;
+    }
+
+    function parseNumbers() {
+      const raw = document.getElementById("excelInput").value || "";
+      const prefix = (document.getElementById("ussdPrefix").value || "*9090*2*3*").trim();
+      const chunks = raw.split(/[\n\r,;\t]+/);
+      const out = [];
+      const seen = new Set();
+
+      for (const chunk of chunks) {
+        const parts = chunk.trim().split(/\s+/).filter(Boolean);
+        let acc = "";
+        for (const p of parts) {
+          const digits = p.replace(/\D/g, "");
+          if (digits.length >= 10 && digits.length <= 13) {
+            const num = cleanNumber(digits);
+            if (num.length >= 10 && !seen.has(num)) {
+              seen.add(num);
+              out.push({ number: num, ussd_code: `${prefix}${num}#` });
+            }
+            acc = "";
+          } else {
+            acc += digits;
+            if (acc.length >= 10 && acc.length <= 13) {
+              const num = cleanNumber(acc);
+              if (num.length >= 10 && !seen.has(num)) {
+                seen.add(num);
+                out.push({ number: num, ussd_code: `${prefix}${num}#` });
+              }
+              acc = "";
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+    function updatePreview() {
+      const list = parseNumbers();
+      const box = document.getElementById("previewBox");
+      const btn = document.getElementById("btnSend");
+
+      if (!list.length) {
+        box.classList.remove("show");
+        btn.textContent = "Send to Retailer";
+        return;
+      }
+
+      box.classList.add("show");
+      document.getElementById("previewCount").textContent = String(list.length);
+      btn.textContent = `Send ${list.length} Number${list.length > 1 ? "s" : ""} to Retailer`;
+      document.getElementById("previewList").innerHTML = list
+        .map(
+          (x) =>
+            `<div class="preview-item"><span>${esc(x.number)}</span><span class="preview-code">${esc(x.ussd_code)}</span></div>`
+        )
+        .join("");
+    }
+
+    function clearExcelInput() {
+      document.getElementById("excelInput").value = "";
+      updatePreview();
+    }
+
+    function copyVal(text, label) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      toast(ok ? `${label}: ${text}` : "Copy failed");
+    }
+
+    function telLink(code) {
+      return `tel:${String(code || "").replace(/#/g, "%23")}`;
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    async function fetchOrders(showMsg = false) {
+      if (!db) {
+        setBanner("Supabase Client Unavailable", "Check internet connection for Supabase script or run setup SQL.");
+        renderAll();
+        return;
+      }
+      try {
+        const { data, error } = await db
+          .from(TABLE)
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          setBanner("Database Error", error.message || "Could not load package_orders.");
+          renderAll();
+          return;
+        }
+        clearBanner();
+        orders = (data || []).map(normalizeRow);
+        renderAll();
+        if (showMsg) toast("Synced");
+      } catch (e) {
+        setBanner("Network Error", e.message || "Failed to fetch orders.");
+        renderAll();
+      }
+    }
+
+    async function sendOrders() {
+      const items = parseNumbers();
+      if (!items.length) {
+        toast("Enter at least one valid number");
+        return;
+      }
+      if (!db) {
+        setBanner("Supabase Not Ready", "Supabase client failed to load.");
+        return;
+      }
+
+      const btn = document.getElementById("btnSend");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+
+      try {
+        const payload = items.map((x) => ({
+          number: x.number,
+          ussd_code: x.ussd_code,
+          status: "pending"
+        }));
+
+        const { data, error } = await db.from(TABLE).insert(payload).select();
+        if (error) {
+          setBanner("Send Failed", error.message);
+          toast("Send error — check banner");
+          return;
+        }
+
+        clearBanner();
+        if (Array.isArray(data) && data.length) {
+          orders = [...data.map(normalizeRow), ...orders];
+        } else {
+          await fetchOrders(false);
+        }
+        clearExcelInput();
+        renderAll();
+        toast(`Sent ${payload.length} request(s)`);
+      } catch (e) {
+        setBanner("Send Error", e.message || "Unexpected error");
+      } finally {
+        btn.disabled = false;
+        updatePreview();
+      }
+    }
+
+    async function toggleStatus(id, current) {
+      const next = current === "done" ? "pending" : "done";
+      orders = orders.map((o) => (String(o.id) === String(id) ? { ...o, status: next } : o));
+      renderAll();
+
+      if (!db) return;
+      const { error } = await db.from(TABLE).update({ status: next }).eq("id", id);
+      if (error) {
+        toast("Status update failed");
+        await fetchOrders(false);
+      } else {
+        toast(next === "done" ? "Marked Done" : "Marked Pending");
+      }
+    }
+
+    async function deleteOrder(id) {
+      const backup = [...orders];
+      orders = orders.filter((o) => String(o.id) !== String(id));
+      renderAll();
+
+      if (!db) return;
+      const { error } = await db.from(TABLE).delete().eq("id", id);
+      if (error) {
+        orders = backup;
+        renderAll();
+        toast("Delete failed");
+      } else {
+        toast("Deleted");
+      }
+    }
+
+    async function clearDoneOrders() {
+      const doneIds = orders.filter((o) => o.status === "done").map((o) => o.id);
+      if (!doneIds.length) {
+        toast("No completed orders");
+        return;
+      }
+      const backup = [...orders];
+      orders = orders.filter((o) => o.status !== "done");
+      renderAll();
+
+      if (!db) return;
+      const { error } = await db.from(TABLE).delete().in("id", doneIds);
+      if (error) {
+        orders = backup;
+        renderAll();
+        toast("Clear failed");
+      } else {
+        toast(`Cleared ${doneIds.length} done`);
+      }
+    }
+
+    function switchView(view) {
+      currentView = view === "retailer" ? "retailer" : "admin";
+      const isRet = currentView === "retailer";
+
+      document.getElementById("panelAdmin").classList.toggle("active", !isRet);
+      document.getElementById("panelRetailer").classList.toggle("active", isRet);
+
+      document.getElementById("tabAdmin").classList.toggle("active", !isRet);
+      document.getElementById("tabRetailer").classList.toggle("active", isRet);
+
+      document.getElementById("navAdmin").classList.toggle("active", !isRet);
+      document.getElementById("navRetailer").classList.toggle("active", isRet);
+
+      renderAll();
+    }
+
+    function setAdminFilter(f) {
+      adminFilter = f;
+      document.querySelectorAll(".filter-tab").forEach((el) => {
+        el.classList.toggle("active", el.dataset.f === f);
+      });
+      renderAdmin();
+    }
+
+    function setRetailerFilter(f) {
+      retailerFilter = f;
+      document.getElementById("retBtnPending").className = f === "pending" ? "act-btn code" : "act-btn";
+      document.getElementById("retBtnAll").className = f === "all" ? "act-btn code" : "act-btn";
+      renderRetailer();
+    }
+
+    function renderStats() {
+      const total = orders.length;
+      const done = orders.filter((o) => o.status === "done").length;
+      const pending = total - done;
+
+      document.getElementById("statPending").textContent = String(pending);
+      document.getElementById("statDone").textContent = String(done);
+      document.getElementById("statTotal").textContent = String(total);
+
+      const badge = document.getElementById("topBadge");
+      badge.textContent = String(pending);
+      badge.style.display = pending > 0 ? "inline-block" : "none";
+    }
+
+    function renderAdmin() {
+      const q = (document.getElementById("searchBox").value || "").trim().toLowerCase();
+      const rows = orders.filter((o) => {
+        const okFilter = adminFilter === "all" || o.status === adminFilter;
+        const okQuery = !q || String(o.number).toLowerCase().includes(q) || String(o.ussd_code).toLowerCase().includes(q);
+        return okFilter && okQuery;
+      });
+
+      const el = document.getElementById("adminList");
+      if (!rows.length) {
+        el.innerHTML = `<div class="empty-state">No orders matching filter.</div>`;
+        return;
+      }
+
+      el.innerHTML = rows
+        .map((o) => {
+          const isDone = o.status === "done";
+          return `
+            <div class="order-card ${isDone ? "done" : ""}">
+              <div class="order-top">
+                <div>
+                  <span class="order-num">${esc(o.number)}</span>
+                  <span class="pill ${isDone ? "done" : "pending"}">${isDone ? "Done" : "Pending"}</span>
+                </div>
+                <span class="order-time">${esc(fmtTime(o.created_at))}</span>
+              </div>
+              <div class="ussd-strip">
+                <span>${esc(o.ussd_code)}</span>
+                <span class="ussd-tag">USSD</span>
+              </div>
+              <div class="action-grid-2">
+                <button type="button" class="act-btn" onclick="copyVal('${esc(o.number)}', 'Number')">Copy Number</button>
+                <button type="button" class="act-btn code" onclick="copyVal('${esc(o.ussd_code)}', 'Code')">Copy Code</button>
+              </div>
+              <div class="action-grid-2" style="margin-bottom:0;">
+                <button type="button" class="act-btn" onclick="toggleStatus('${esc(o.id)}', '${esc(o.status)}')">
+                  ${isDone ? "Mark Pending" : "Mark Done"}
+                </button>
+                <button type="button" class="act-btn del" onclick="deleteOrder('${esc(o.id)}')">Delete</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderRetailer() {
+      const rows = orders.filter((o) => retailerFilter === "all" || o.status === "pending");
+      const el = document.getElementById("retailerList");
+
+      if (!rows.length) {
+        el.innerHTML = `<div class="empty-state">No ${retailerFilter === "pending" ? "pending " : ""}requests right now.</div>`;
+        return;
+      }
+
+      el.innerHTML = rows
+        .map((o) => {
+          const isDone = o.status === "done";
+          return `
+            <div class="order-card ${isDone ? "done" : ""}">
+              <div class="order-top">
+                <div>
+                  <span class="order-num">${esc(o.number)}</span>
+                  <span class="pill ${isDone ? "done" : "pending"}">${isDone ? "Done" : "Pending"}</span>
+                </div>
+                <span class="order-time">${esc(fmtTime(o.created_at))}</span>
+              </div>
+              <div class="ussd-strip">
+                <span>${esc(o.ussd_code)}</span>
+                <span class="ussd-tag">DIAL</span>
+              </div>
+              <div class="action-grid-2">
+                <button type="button" class="act-btn" onclick="copyVal('${esc(o.number)}', 'Number')">Copy Number</button>
+                <button type="button" class="act-btn code" onclick="copyVal('${esc(o.ussd_code)}', 'Code')">Copy Code</button>
+              </div>
+              <div class="action-grid-3">
+                <a href="${esc(telLink(o.ussd_code))}" class="act-btn dial">Dial Now</a>
+                <button
+                  type="button"
+                  class="act-btn ${isDone ? "undo-btn" : "done-btn"}"
+                  onclick="toggleStatus('${esc(o.id)}', '${esc(o.status)}')"
+                >
+                  ${isDone ? "Undo" : "Done"}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderAll() {
+      renderStats();
+      renderAdmin();
+      renderRetailer();
+    }
+
+    function openSqlModal() {
+      document.getElementById("sqlModal").classList.add("show");
+    }
+
+    function closeSqlModal() {
+      document.getElementById("sqlModal").classList.remove("show");
+    }
+
+    function copySql() {
+      copyVal(document.getElementById("sqlText").textContent.trim(), "SQL");
+    }
+
+    function setupRealtime() {
+      if (!db) return;
+      try {
+        db.channel("package_orders_live_channel")
+          .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => {
+            fetchOrders(false);
+          })
+          .subscribe();
+      } catch (_) {}
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
+      fetchOrders(false);
+      setupRealtime();
+      setInterval(() => fetchOrders(false), 5000);
+    });
+  </script>
+</body>
+</html>
