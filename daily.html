@@ -607,12 +607,12 @@
               <option value="Sim Replacement|income">Sim Replacement</option>
               <option value="Sim Disown|income">Sim Disown</option>
               <option value="E Sim Replacement|income">E Sim Replacement</option>
-              <option value="Other Aamad|income">Other Aamad</option>
+              <option value="Other Aamad|income">Other Aamad (Khud Likhein Kis Liye)</option>
             </optgroup>
             <optgroup label="Kharcha">
               <option value="Easy Load Leya|expense">Easy Load Leya</option>
               <option value="Load Leya|expense">Load Leya</option>
-              <option value="Other Kharcha|expense">Other Kharcha</option>
+              <option value="Other Kharcha|expense">Other Kharcha (Khud Likhein Kis Liye)</option>
             </optgroup>
             <optgroup label="Admin Ko Cash / Bank Diya">
               <option value="Admin Cash Diya|admin_paid">Admin Cash Diya</option>
@@ -639,8 +639,8 @@
             </div>
           </div>
 
-          <label for="noteInput" class="lbl">Detail / Note (Optional)</label>
-          <input id="noteInput" type="text" class="inp" placeholder="Cash / Bank / Load / Customer detail..." />
+          <label id="noteLabel" for="noteInput" class="lbl">Kis Liye / Kis Se Leya Ya Diya (Type Karein)</label>
+          <input id="noteInput" type="text" class="inp" placeholder="Yahan likhein ke kis liye / kis ka hai..." />
 
           <button type="submit" id="saveBtn" class="save-btn">Save Entry</button>
         </form>
@@ -677,7 +677,7 @@
             <button type="button" class="mini-btn" onclick="setHistoryToday()">Aaj Ki History</button>
             <button type="button" class="mini-btn" onclick="setHistoryAllDates()">Sab Dates History</button>
           </div>
-          <input id="histSearch" type="text" class="inp" style="margin-bottom:0;" oninput="renderAll()" placeholder="Search note ya option..." />
+          <input id="histSearch" type="text" class="inp" style="margin-bottom:0;" oninput="renderAll()" placeholder="Search kis liye / note / option..." />
         </div>
 
         <div class="card">
@@ -733,7 +733,7 @@
           </div>
         </div>
 
-        <label for="editNote" class="lbl">Detail / Note</label>
+        <label for="editNote" class="lbl">Kis Liye / Detail</label>
         <input id="editNote" type="text" class="inp" />
 
         <button type="submit" id="editSaveBtn" class="save-btn">Update Entry</button>
@@ -814,6 +814,14 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       return `${y}-${m}-${day}`;
     }
 
+    function applyAutoTodayDates() {
+      const t = todayISO();
+      const d1 = document.getElementById("dateInput");
+      const d2 = document.getElementById("histDate");
+      if (d1 && !d1.value) d1.value = t;
+      if (d2 && !d2.value) d2.value = t;
+    }
+
     function fmtRs(num) {
       const n = Number(num || 0);
       return "Rs " + n.toLocaleString("en-PK", { maximumFractionDigits: 0 });
@@ -869,6 +877,17 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const opt = getSelectedOption();
       const box = document.getElementById("typeIndicator");
       const tag = document.getElementById("typeTag");
+      const noteLbl = document.getElementById("noteLabel");
+      const noteInp = document.getElementById("noteInput");
+
+      if (opt.category.startsWith("Other")) {
+        noteLbl.textContent = `Kis Liye (${opt.category}) — Khud Type Karein`;
+        noteInp.placeholder = "Likhein ke yeh raqam kis liye aayi ya gayi...";
+      } else {
+        noteLbl.textContent = "Kis Liye / Detail (Optional)";
+        noteInp.placeholder = "Customer / Cash / Bank / Load detail...";
+      }
+
       if (opt.type === "expense") {
         box.className = "type-pill-box exp";
         box.firstElementChild.textContent = "Hisab: Kharcha (Aamad Mein Se Minus)";
@@ -934,7 +953,7 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const item = entries.find((x) => String(x.id) === String(id));
       if (!item) return;
       document.getElementById("editId").value = item.id;
-      const combo = `${item.category}\vert{}${item.entry_type}`;
+      const combo = `${item.category}|${item.entry_type}`;
       const sel = document.getElementById("editOptionSelect");
       const hasOption = Array.from(sel.options).some((o) => o.value === combo);
       sel.value = hasOption ? combo : "Other Aamad|income";
@@ -1195,8 +1214,9 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
               (r) => `
               <div class="dd-entry-line">
                 <div>
-                  <strong>${fmtRs(r.amount)}</strong>${r.note ? `<div>${esc(r.note)}</div>` : `<div style="color:var(--muted);">No note</div>`}
-                  <div style="color:var(--muted); font-size:10px;">${esc(fmtTime(r.created_at))}</div>
+                  <strong>${fmtRs(r.amount)}</strong>
+                  ${r.note ? `<div style="font-weight:700; margin-top:2px;">Kis Liye: ${esc(r.note)}</div>` : `<div style="color:var(--muted);">Kis liye note nahi likha</div>`}
+                  <div style="color:var(--muted); font-size:10px; margin-top:2px;">${esc(fmtTime(r.created_at))}</div>
                 </div>
                 <div class="act-group">
                   <button type="button" class="edit-btn" onclick="openEdit('${esc(r.id)}')">Edit</button>
@@ -1211,7 +1231,8 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
               <button type="button" class="dd-trigger" onclick="toggleDrill('${esc(cat)}')">
                 <div class="dd-left">
                   <span class="dd-arrow">▶</span>
-                  <span class="dd-name">${esc(cat)}</span>${badgeForItem({ entry_type: g.type, category: cat })}
+                  <span class="dd-name">${esc(cat)}</span>
+                  ${badgeForItem({ entry_type: g.type, category: cat })}
                 </div>
                 <span class="dd-amt ${amtClassForType(g.type)}">${signForType(g.type)}${fmtRs(g.total)}</span>
               </button>
@@ -1239,4 +1260,82 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
               <button type="button" class="dd-trigger" onclick="toggleHistCard('${esc(item.id)}', event)">
                 <div class="dd-left">
                   <span class="dd-arrow">▶</span>
-                  <span class="dd-name">${esc(item.category
+                  <span class="dd-name">${esc(item.category)}${item.note ? ` — ${esc(item.note)}` : ""}</span>
+                  ${badgeForItem(item)}
+                </div>
+                <span class="dd-amt ${amtClassForType(item.entry_type)}">${signForType(item.entry_type)}${fmtRs(item.amount)}</span>
+              </button>
+              <div class="dd-panel">
+                <div class="dd-entry-line">
+                  <div>
+                    <div><strong>Option:</strong> ${esc(item.category)}</div>
+                    <div><strong>Kis Liye / Detail:</strong> ${item.note ? esc(item.note) : "Koi detail nahi"}</div>
+                    <div><strong>Date:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
+                  </div>
+                  <div class="act-group">
+                    <button type="button" class="edit-btn" onclick="openEdit('${esc(item.id)}')">Edit</button>
+                    <button type="button" class="del-btn" onclick="deleteEntry('${esc(item.id)}')">Del</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderAll() {
+      applyAutoTodayDates();
+      const scoped = getActiveScopeEntries();
+      renderSummary(scoped);
+      renderDrillDown();
+      renderHistory();
+    }
+
+    function openSql() {
+      document.getElementById("sqlModal").classList.add("show");
+    }
+
+    function closeSql() {
+      document.getElementById("sqlModal").classList.remove("show");
+    }
+
+    function copySql() {
+      const txt = document.getElementById("sqlCode").textContent.trim();
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("SQL copied");
+      } catch (_) {
+        showToast("Copy failed");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function initApp() {
+      const t = todayISO();
+      document.getElementById("dateInput").value = t;
+      document.getElementById("histDate").value = t;
+      syncOptionType();
+      renderAll();
+      loadEntries(false);
+
+      if (db) {
+        db.channel("daily_khata_mobile_live")
+          .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => loadEntries(false))
+          .subscribe();
+      }
+      setInterval(() => loadEntries(false), 5000);
+    }
+
+    if (document.readyState === "loading") {
+      window.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
