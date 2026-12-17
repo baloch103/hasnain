@@ -666,7 +666,7 @@
             </div>
             <div>
               <label for="dateInput" class="lbl">Date (Auto Aaj)</label>
-              <input id="dateInput" type="date" class="inp" required />
+              <input id="dateInput" type="date" value="2026-12-17" class="inp" required />
             </div>
           </div>
 
@@ -690,7 +690,7 @@
         <div class="card">
           <h2 class="card-title">History Filter</h2>
           <div class="filter-grid">
-            <input id="histDate" type="date" class="inp" onchange="renderAll()" />
+            <input id="histDate" type="date" value="2026-12-17" class="inp" onchange="renderAll()" />
             <select id="histOption" class="sel" onchange="renderAll()">
               <option value="all">Sab Options</option>
               <option value="Easy Sale">Easy Sale</option>
@@ -842,6 +842,7 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     const SUPABASE_URL = "https://rrudxizhsgfpmlfigqfy.supabase.co";
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
     const TABLE = "daily_khata";
+    const DEFAULT_TODAY = "2026-12-17";
 
     const OPTIONS_ORDER = [
       "Easy Sale",
@@ -864,24 +865,26 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
 
     let entries = [];
     let currentMode = "khata";
+    let userClearedHistoryDate = false;
     const openDrillKeys = new Set();
     const openHistoryIds = new Set();
     let toastTimer = null;
 
     function todayISO() {
       const d = new Date();
+      if (Number.isNaN(d.getTime())) return DEFAULT_TODAY;
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
+      return `${y}-${m}-${day}` || DEFAULT_TODAY;
     }
 
     function applyAutoTodayDates() {
-      const t = todayISO();
+      const t = todayISO() || DEFAULT_TODAY;
       const d1 = document.getElementById("dateInput");
       const d2 = document.getElementById("histDate");
       if (d1 && !d1.value) d1.value = t;
-      if (d2 && !d2.value) d2.value = t;
+      if (d2 && !d2.value && !userClearedHistoryDate) d2.value = t;
     }
 
     function fmtRs(num) {
@@ -1000,12 +1003,14 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     }
 
     function setHistoryToday() {
+      userClearedHistoryDate = false;
       document.getElementById("histDate").value = todayISO();
       renderAll();
       showToast("Aaj ki date select ho gayi");
     }
 
     function setHistoryAllDates() {
+      userClearedHistoryDate = true;
       document.getElementById("histDate").value = "";
       renderAll();
       showToast("Sab dates dikhai ja rahi hain");
@@ -1293,4 +1298,211 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       let adminLoad = 0;
 
       for (const item of scoped) {
-        const amt = Number(item.amount || 0
+        const amt = Number(item.amount || 0);
+        if (item.entry_type === "expense") {
+          exp += amt;
+        } else if (item.entry_type === "admin_paid") {
+          adminPaid += amt;
+        } else if (item.entry_type === "admin_load" || item.category === "Admin Load Leya") {
+          adminLoad += amt;
+        } else {
+          inc += amt;
+        }
+      }
+
+      const baqiRaqam = inc - exp;
+      const abhiBacha = baqiRaqam - adminPaid;
+
+      document.getElementById("sumIncome").textContent = fmtRs(inc);
+      document.getElementById("sumExpense").textContent = fmtRs(exp);
+      document.getElementById("sumBalance").textContent = fmtRs(baqiRaqam);
+      document.getElementById("sumAdminPaid").textContent = fmtRs(adminPaid);
+      document.getElementById("sumLeftAfterAdmin").textContent = fmtRs(abhiBacha);
+      document.getElementById("sumAdminLoad").textContent = fmtRs(adminLoad);
+    }
+
+    function badgeForItem(item) {
+      if (item.entry_type === "expense") return `<span class="badge exp">Kharcha</span>`;
+      if (item.entry_type === "admin_paid") {
+        const isCash = String(item.category || "").toLowerCase().includes("cash");
+        return `<span class="badge settle">${isCash ? "Cash Diya" : "Bank Diya"}</span>`;
+      }
+      if (item.entry_type === "admin_load" || item.category === "Admin Load Leya") {
+        return `<span class="badge load">Load Leya</span>`;
+      }
+      return `<span class="badge inc">Aamad</span>`;
+    }
+
+    function amtClassForType(type, category) {
+      if (type === "expense") return "exp";
+      if (type === "admin_paid") return "settle";
+      if (type === "admin_load" || category === "Admin Load Leya") return "load";
+      return "inc";
+    }
+
+    function signForType(type) {
+      return type === "expense" ? "-" : "+";
+    }
+
+    function renderDrillDown() {
+      const today = todayISO();
+      const formDate = document.getElementById("dateInput").value || today;
+      const dayEntries = entries.filter((x) => x.entry_date === formDate);
+      const container = document.getElementById("drillDownList");
+
+      const grouped = {};
+      for (const item of dayEntries) {
+        const cat = item.category || "Other Aamad";
+        if (!grouped[cat]) {
+          grouped[cat] = { total: 0, type: item.entry_type, items: [] };
+        }
+        grouped[cat].total += Number(item.amount || 0);
+        grouped[cat].items.push(item);
+      }
+
+      const orderedKeys = [
+        ...OPTIONS_ORDER.filter((k) => grouped[k]),
+        ...Object.keys(grouped).filter((k) => !OPTIONS_ORDER.includes(k))
+      ];
+
+      if (!orderedKeys.length) {
+        container.innerHTML = `<div class="empty">${esc(formDate)} ke liye abhi koi entry nahi hai.</div>`;
+        return;
+      }
+
+      container.innerHTML = orderedKeys
+        .map((cat) => {
+          const g = grouped[cat];
+          const isOpen = openDrillKeys.has(cat);
+          const subHtml = g.items
+            .map(
+              (r) => `
+              <div class="dd-entry-line">
+                <div>
+                  <strong>${fmtRs(r.amount)}</strong>
+                  ${r.note ? `<div style="font-weight:700; margin-top:2px;">Note: ${esc(r.note)}</div>` : `<div style="color:var(--muted);">Note nahi likha</div>`}
+                  <div style="color:var(--muted); font-size:10px; margin-top:2px;">${esc(fmtTime(r.created_at))}</div>
+                </div>
+                <div class="act-group">
+                  <button type="button" class="edit-btn" onclick="openEdit('${esc(r.id)}')">Edit</button>
+                  <button type="button" class="del-btn" onclick="openSingleDeleteModal('${esc(r.id)}')">Del</button>
+                </div>
+              </div>`
+            )
+            .join("");
+
+          return `
+            <div class="dd-item ${isOpen ? "open" : ""}">
+              <button type="button" class="dd-trigger" onclick="toggleDrill('${esc(cat)}')">
+                <div class="dd-left">
+                  <span class="dd-arrow">▶</span>
+                  <span class="dd-name">${esc(cat)}</span>
+                  ${badgeForItem({ entry_type: g.type, category: cat })}
+                </div>
+                <span class="dd-amt ${amtClassForType(g.type, cat)}">${signForType(g.type)}${fmtRs(g.total)}</span>
+              </button>
+              <div class="dd-panel">${subHtml}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderHistory() {
+      const scoped = getActiveScopeEntries();
+      const container = document.getElementById("historyList");
+
+      if (!scoped.length) {
+        container.innerHTML = `<div class="empty">Is history filter mein koi record nahi hai.</div>`;
+        return;
+      }
+
+      container.innerHTML = scoped
+        .map((item) => {
+          const isOpen = openHistoryIds.has(String(item.id));
+          return `
+            <div class="dd-item ${isOpen ? "open" : ""}">
+              <button type="button" class="dd-trigger" onclick="toggleHistCard('${esc(item.id)}', event)">
+                <div class="dd-left">
+                  <span class="dd-arrow">▶</span>
+                  <span class="dd-name">${esc(item.category)}${item.note ? ` — ${esc(item.note)}` : ""}</span>
+                  ${badgeForItem(item)}
+                </div>
+                <span class="dd-amt ${amtClassForType(item.entry_type, item.category)}">${signForType(item.entry_type)}${fmtRs(item.amount)}</span>
+              </button>
+              <div class="dd-panel">
+                <div class="dd-entry-line">
+                  <div>
+                    <div><strong>Option:</strong> ${esc(item.category)}</div>
+                    <div><strong>Note:</strong> ${item.note ? esc(item.note) : "Koi detail nahi"}</div>
+                    <div><strong>Date:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
+                  </div>
+                  <div class="act-group">
+                    <button type="button" class="edit-btn" onclick="openEdit('${esc(item.id)}')">Edit</button>
+                    <button type="button" class="del-btn" onclick="openSingleDeleteModal('${esc(item.id)}')">Del</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderAll() {
+      applyAutoTodayDates();
+      const scoped = getActiveScopeEntries();
+      renderSummary(scoped);
+      renderDrillDown();
+      renderHistory();
+    }
+
+    function openSql() {
+      document.getElementById("sqlModal").classList.add("show");
+    }
+
+    function closeSql() {
+      document.getElementById("sqlModal").classList.remove("show");
+    }
+
+    function copySql() {
+      const txt = document.getElementById("sqlCode").textContent.trim();
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("SQL copied");
+      } catch (_) {
+        showToast("Copy failed");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function initApp() {
+      const t = todayISO() || DEFAULT_TODAY;
+      document.getElementById("dateInput").value = t;
+      if (!userClearedHistoryDate) {
+        document.getElementById("histDate").value = t;
+      }
+      syncOptionType();
+      renderAll();
+      loadEntries(false);
+
+      if (db) {
+        db.channel("daily_khata_mobile_live")
+          .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => loadEntries(false))
+          .subscribe();
+      }
+      setInterval(() => loadEntries(false), 5000);
+    }
+
+    if (document.readyState === "loading") {
+      window.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
