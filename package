@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ufone Package Hub — Admin & Retailer</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            ufone: {
+              50: '#fff6f0',
+              100: '#ffeadb',
+              200: '#ffd2b5',
+              300: '#ffb185',
+              400: '#ff8a4c',
+              500: '#F37021',
+              600: '#d95812',
+              700: '#b4420e',
+              800: '#903513',
+              900: '#742d13',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* Smooth scrolling and mobile tap highlight removal */
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+
+    /* Subtle custom scrollbar for inner lists */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.22s ease-out forwards;
+    }
+
+    /* Pulse dot for live indicator */
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-dot {
+      animation: livePulse 1.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-900 antialiased min-h-screen flex justify-center sm:py-6 sm:px-4">
+
+  <!-- Mobile App Shell Container (max-width 480px centered on desktop) -->
+  <div class="w-full max-w-[480px] min-h-screen sm:min-h-[820px] sm:max-h-[900px] bg-slate-50 sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-200/80 flex flex-col relative overflow-hidden">
+
+    <!-- Top App Header -->
+    <header class="bg-gradient-to-br from-ufone-500 via-ufone-500 to-ufone-600 text-white px-4 pt-5 pb-4 shadow-md z-20 shrink-0">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Brand Mark SVG -->
+          <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold tracking-tight leading-tight truncate">Ufone Package Hub</h1>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-300 live-dot"></span>
+              <span id="liveStatusText" class="text-[11px] font-medium text-white/90 truncate">Connecting live...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Refresh & Setup SQL buttons -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="btnOpenSqlHeader"
+            type="button"
+            onclick="openSqlModal()"
+            title="Supabase Setup SQL"
+            class="px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-[11px] font-semibold border border-white/20 flex items-center gap-1"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+            </svg>
+            <span class="hidden min-[380px]:inline">SQL</span>
+          </button>
+          <button
+            id="btnRefresh"
+            type="button"
+            onclick="fetchOrders(true)"
+            title="Refresh Orders"
+            class="p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition border border-white/20"
+          >
+            <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Segmented Role Switcher -->
+      <div class="mt-4 bg-black/15 p-1 rounded-2xl grid grid-cols-2 gap-1 backdrop-blur-sm">
+        <button
+          id="tabAdmin"
+          type="button"
+          onclick="switchView('admin')"
+          class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-ufone-600 shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
+          Admin Portal
+        </button>
+        <button
+          id="tabRetailer"
+          type="button"
+          onclick="switchView('retailer')"
+          class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-white/90 hover:bg-white/10"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+          </svg>
+          Retailer Portal
+          <span id="retailerBadge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-300 text-slate-900">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Quick Stats Bar -->
+    <section class="px-4 py-3 bg-white border-b border-slate-200/80 shrink-0">
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-amber-50 border border-amber-200/70 rounded-2xl p-2.5 text-center">
+          <div id="statPending" class="text-lg font-extrabold text-amber-600 leading-none">0</div>
+          <div class="text-[11px] font-semibold text-amber-700/80 mt-1">Pending</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200/70 rounded-2xl p-2.5 text-center">
+          <div id="statDone" class="text-lg font-extrabold text-emerald-600 leading-none">0</div>
+          <div class="text-[11px] font-semibold text-emerald-700/80 mt-1">Completed</div>
+        </div>
+        <div class="bg-slate-100 border border-slate-200/80 rounded-2xl p-2.5 text-center">
+          <div id="statTotal" class="text-lg font-extrabold text-slate-800 leading-none">0</div>
+          <div class="text-[11px] font-semibold text-slate-500 mt-1">Total Orders</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Missing Table / Connection Warning Banner -->
+    <div id="dbErrorBanner" class="hidden mx-4 mt-3 bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-rose-800 shrink-0">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+        </svg>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-bold">Database Setup Needed</p>
+          <p id="dbErrorText" class="text-[11px] text-rose-700 mt-0.5 leading-relaxed">
+            The <code class="font-mono font-semibold bg-rose-100 px-1 rounded">package_orders</code> table was not found in Supabase.
+          </p>
+          <button
+            type="button"
+            onclick="openSqlModal()"
+            class="mt-2 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-xl transition active:scale-95"
+          >
+            Open Setup SQL & Copy
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Scrollable Content Area -->
+    <main class="flex-1 overflow-y-auto px-4 py-4 pb-24 space-y-4">
+
+      <!-- ========================================================= -->
+      <!-- ADMIN PORTAL VIEW                                         -->
+      <!-- ========================================================= -->
+      <section id="viewAdmin" class="space-y-4">
+
+        <!-- Bulk Excel Paste Card -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Bulk Paste from Excel</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">Paste Ufone numbers (one per line, space, or comma)</p>
+            </div>
+            <button
+              type="button"
+              onclick="openSqlModal()"
+              class="text-[11px] font-bold text-ufone-600 hover:text-ufone-700 bg-ufone-50 px-2.5 py-1.5 rounded-xl border border-ufone-200/70 transition"
+            >
+              Setup SQL
+            </button>
+          </div>
+
+          <!-- Editable USSD Prefix -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex items-center gap-2">
+            <label for="ussdPrefix" class="text-[11px] font-bold text-slate-600 whitespace-nowrap pl-1">
+              USSD Prefix:
+            </label>
+            <input
+              id="ussdPrefix"
+              type="text"
+              value="*9090*2*3*"
+              oninput="updateBulkPreview()"
+              class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-ufone-600 focus:outline-none focus:ring-2 focus:ring-ufone-500/30 focus:border-ufone-500"
+              placeholder="*9090*2*3*"
+            />
+          </div>
+
+          <!-- Large Paste Textarea -->
+          <div class="relative">
+            <textarea
+              id="bulkInput"
+              rows="5"
+              oninput="updateBulkPreview()"
+              placeholder="Example from Excel:&#10;03331234567&#10;0334-9876543&#10;0331 5556667, 03324445556"
+              class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-ufone-500/30 focus:border-ufone-500 transition resize-none"
+            ></textarea>
+            <button
+              type="button"
+              onclick="clearBulkInput()"
+              class="absolute top-2.5 right-2.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-white/90 border border-slate-200 px-2 py-1 rounded-lg shadow-sm"
+            >
+              Clear
+            </button>
+          </div>
+
+          <!-- Live Parsed Preview -->
+          <div id="previewContainer" class="hidden bg-ufone-50/80 border border-ufone-200/80 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-ufone-800">
+                Preview: <span id="previewCount">0</span> valid number(s)
+              </span>
+              <span class="text-[10px] font-semibold text-ufone-600 uppercase tracking-wider">Auto-formatted</span>
+            </div>
+            <div id="previewList" class="max-h-32 overflow-y-auto space-y-1 pr-1"></div>
+          </div>
+
+          <!-- Primary Send Button -->
+          <button
+            id="btnSendOrders"
+            type="button"
+            onclick="sendOrdersToSupabase()"
+            class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-ufone-500 to-ufone-600 hover:from-ufone-600 hover:to-ufone-700 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-ufone-500/25 transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+            </svg>
+            <span id="btnSendText">Send Numbers Live</span>
+          </button>
+        </div>
+
+        <!-- Live Order Management List -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2 px-1">
+            <h3 class="text-sm font-extrabold text-slate-900">Sent Orders</h3>
+            <button
+              type="button"
+              onclick="clearCompletedOrders()"
+              class="text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 px-2.5 py-1.5 rounded-xl transition active:scale-95"
+            >
+              Clear Completed
+            </button>
+          </div>
+
+          <!-- Filter Tabs & Search -->
+          <div class="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-sm space-y-2.5">
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+              <button type="button" data-filter="all" onclick="setAdminFilter('all')" class="admin-filter-btn py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">
+                All
+              </button>
+              <button type="button" data-filter="pending" onclick="setAdminFilter('pending')" class="admin-filter-btn py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition">
+                Pending
+              </button>
+              <button type="button" data-filter="done" onclick="setAdminFilter('done')" class="admin-filter-btn py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition">
+                Done
+              </button>
+            </div>
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <input
+                id="adminSearch"
+                type="text"
+                oninput="renderAll()"
+                placeholder="Search number or code..."
+                class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-ufone-500/25 focus:border-ufone-500"
+              />
+            </div>
+          </div>
+
+          <!-- Admin Orders Container -->
+          <div id="adminOrdersList" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- RETAILER PORTAL VIEW                                      -->
+      <!-- ========================================================= -->
+      <section id="viewRetailer" class="hidden space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Retailer Live Feed</h2>
+            <p class="text-[11px] text-slate-500">Tap Dial Now to launch phone dialer with # intact</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-dot"></span>
+            <span class="text-[10px] font-bold text-emerald-700 uppercase">Live Sync</span>
+          </div>
+        </div>
+
+        <!-- Retailer Filter Pills -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="retFilterPending"
+            type="button"
+            onclick="setRetailerFilter('pending')"
+            class="py-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition"
+          >
+            Pending Only
+          </button>
+          <button
+            id="retFilterAll"
+            type="button"
+            onclick="setRetailerFilter('all')"
+            class="py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition"
+          >
+            Show All History
+          </button>
+        </div>
+
+        <!-- Retailer Cards Container -->
+        <div id="retailerOrdersList" class="space-y-3"></div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Mobile App Feel) -->
+    <nav class="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2 flex items-center justify-around z-20">
+      <button
+        id="navAdmin"
+        type="button"
+        onclick="switchView('admin')"
+        class="flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-ufone-600 bg-ufone-50 transition"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+        </svg>
+        <span class="text-[11px] font-bold">Admin</span>
+      </button>
+
+      <button
+        id="navRetailer"
+        type="button"
+        onclick="switchView('retailer')"
+        class="relative flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+        </svg>
+        <span class="text-[11px] font-bold">Retailer</span>
+        <span id="navRetailerBadge" class="hidden absolute top-1 right-3 w-4 h-4 rounded-full bg-ufone-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div
+      id="toast"
+      class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 max-w-[90vw]"
+    >
+      <span id="toastIcon">✅</span>
+      <span id="toastMessage">Copied!</span>
+    </div>
+
+    <!-- Setup SQL Modal -->
+    <div id="sqlModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-[460px] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-extrabold">Supabase Setup SQL</h3>
+            <p class="text-[11px] text-slate-300 mt-0.5">Run this once in Supabase → SQL Editor</p>
+          </div>
+          <button
+            type="button"
+            onclick="closeSqlModal()"
+            class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <div class="relative">
+            <pre id="sqlCodeBlock" class="bg-slate-950 text-emerald-300 text-[11px] font-mono p-3.5 rounded-2xl overflow-x-auto leading-relaxed">create table if not exists public.package_orders (
+  id bigint generated by default as identity primary key,
+  phone_number text not null,
+  ussd_code text not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+alter table public.package_orders enable row level security;
+
+create policy "Allow public read"
+  on public.package_orders for select using (true);
+
+create policy "Allow public insert"
+  on public.package_orders for insert with check (true);
+
+create policy "Allow public update"
+  on public.package_orders for update using (true);
+
+create policy "Allow public delete"
+  on public.package_orders for delete using (true);
+
+alter publication supabase_realtime add table public.package_orders;</pre>
+          </div>
+
+          <div class="flex gap-2">
+            <button
+              type="button"
+              onclick="copySqlCode()"
+              class="flex-1 py-3 rounded-2xl bg-ufone-500 hover:bg-ufone-600 text-white text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1.5"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+              </svg>
+              Copy SQL
+            </button>
+            <button
+              type="button"
+              onclick="closeSqlModal()"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. SUPABASE CONFIGURATION (Pre-configured)
+    // =========================================================
+    const SUPABASE_URL = 'https://rrudxizhsgfpmlfigqfy.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc';
+    const TABLE_NAME = 'package_orders';
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // =========================================================
+    // 2. APP STATE
+    // =========================================================
+    let orders = [];
+    let activeView = 'admin';
+    let adminFilter = 'all';
+    let retailerFilter = 'pending';
+    let toastTimer = null;
+
+    // =========================================================
+    // 3. UTILITIES: TOAST, CLIPBOARD, NUMBER PARSING
+    // =========================================================
+    function showToast(message, icon = '✅') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMessage');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMsg.textContent = message;
+      toastIcon.textContent = icon;
+
+      toast.classList.remove('hidden', 'toast-enter');
+      void toast.offsetWidth; // trigger reflow for animation restart
+      toast.classList.add('toast-enter');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    function copyText(text, label = 'Copied') {
+      try {
+        const tempInput = document.createElement('textarea');
+        tempInput.value = text;
+        tempInput.setAttribute('readonly', '');
+        tempInput.style.position = 'fixed';
+        tempInput.style.top = '-9999px';
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        tempInput.setSelectionRange(0, tempInput.value.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(tempInput);
+
+        if (ok) {
+          showToast(`${label}: ${text}`, '📋');
+        } else {
+          showToast('Copy failed. Please copy manually.', '⚠️');
+        }
+      } catch (err) {
+        showToast('Copy failed. Please copy manually.', '⚠️');
+      }
+    }
+
+    function sanitizePhone(raw) {
+      let digits = raw.replace(/\D/g, '');
+      // Handle +92 or 92 prefix if pasted from Excel (e.g. 923331234567 -> 03331234567)
+      if (digits.startsWith('92') && digits.length === 12) {
+        digits = '0' + digits.slice(2);
+      }
+      // Handle missing leading zero (e.g. 3331234567 -> 03331234567)
+      if (digits.length === 10 && digits.startsWith('3')) {
+        digits = '0' + digits;
+      }
+      return digits;
+    }
+
+    function parseBulkNumbers() {
+      const rawText = document.getElementById('bulkInput').value || '';
+      const prefix = (document.getElementById('ussdPrefix').value || '*9090*2*3*').trim();
+
+      // Split on newlines, commas, semicolons, tabs, or spaces
+      const tokens = rawText.split(/[\n\r,;\t]+|\s{2,}/);
+      const results = [];
+      const seen = new Set();
+
+      tokens.forEach((token) => {
+        // Also split single-space separated phone numbers like "03331234567 03341234567"
+        const subTokens = token.trim().split(/\s+/);
+        let buffer = '';
+
+        for (let i = 0; i < subTokens.length; i++) {
+          const part = subTokens[i].trim();
+          if (!part) continue;
+
+          const cleanedPart = part.replace(/\D/g, '');
+          // If it looks like a standalone phone number, push it
+          if (cleanedPart.length >= 10 && cleanedPart.length <= 13) {
+            const phone = sanitizePhone(part);
+            if (phone.length >= 10 && !seen.has(phone)) {
+              seen.add(phone);
+              results.push({ phone_number: phone, ussd_code: `${prefix}${phone}#` });
+            }
+            buffer = '';
+          } else {
+            // Handle numbers broken by a single space like "0333 1234567"
+            buffer += cleanedPart;
+            if (buffer.length >= 10 && buffer.length <= 13) {
+              const phone = sanitizePhone(buffer);
+              if (phone.length >= 10 && !seen.has(phone)) {
+                seen.add(phone);
+                results.push({ phone_number: phone, ussd_code: `${prefix}${phone}#` });
+              }
+              buffer = '';
+            }
+          }
+        }
+      });
+
+      return results;
+    }
+
+    function updateBulkPreview() {
+      const parsed = parseBulkNumbers();
+      const container = document.getElementById('previewContainer');
+      const countEl = document.getElementById('previewCount');
+      const listEl = document.getElementById('previewList');
+      const btnSendText = document.getElementById('btnSendText');
+
+      if (parsed.length === 0) {
+        container.classList.add('hidden');
+        btnSendText.textContent = 'Send Numbers Live';
+        return;
+      }
+
+      container.classList.remove('hidden');
+      countEl.textContent = parsed.length;
+      btnSendText.textContent = `Send ${parsed.length} Number${parsed.length > 1 ? 's' : ''} Live`;
+
+      listEl.innerHTML = parsed
+        .map(
+          (item) => `
+          <div class="flex items-center justify-between text-[11px] bg-white rounded-xl px-2.5 py-1.5 border border-ufone-100">
+            <span class="font-semibold text-slate-700">${escapeHtml(item.phone_number)}</span>
+            <span class="font-mono font-bold text-ufone-600">${escapeHtml(item.ussd_code)}</span>
+          </div>`
+        )
+        .join('');
+    }
+
+    function clearBulkInput() {
+      document.getElementById('bulkInput').value = '';
+      updateBulkPreview();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTime(isoString) {
+      if (!isoString) return '';
+      const date = new Date(isoString);
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Properly URL-encode '#' as '%23' so Android/iOS dialers preserve the trailing '#'
+    function buildTelHref(ussdCode) {
+      return `tel:${String(ussdCode).replace(/#/g, '%23')}`;
+    }
+
+    // =========================================================
+    // 4. SUPABASE DATA & REALTIME OPERATIONS
+    // =========================================================
+    function setLiveStatus(text, isConnected = true) {
+      const dot = document.getElementById('liveStatusDot');
+      const label = document.getElementById('liveStatusText');
+      label.textContent = text;
+      dot.className = isConnected
+        ? 'w-2 h-2 rounded-full bg-emerald-300 live-dot'
+        : 'w-2 h-2 rounded-full bg-rose-300';
+    }
+
+    function showDbError(error) {
+      const banner = document.getElementById('dbErrorBanner');
+      const text = document.getElementById('dbErrorText');
+      banner.classList.remove('hidden');
+      text.textContent = error?.message || 'Unable to access package_orders table in Supabase.';
+      setLiveStatus('Setup required', false);
+    }
+
+    function hideDbError() {
+      document.getElementById('dbErrorBanner').classList.add('hidden');
+    }
+
+    async function fetchOrders(showFeedback = false) {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+
+      try {
+        const { data, error } = await supabaseClient
+          .from(TABLE_NAME)
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          showDbError(error);
+          if (showFeedback) showToast('Database setup needed', '⚠️');
+          return;
+        }
+
+        hideDbError();
+        orders = data || [];
+        setLiveStatus('Live • Supabase Connected', true);
+        renderAll();
+        if (showFeedback) showToast('Orders refreshed', '🔄');
+      } catch (err) {
+        showDbError(err);
+      } finally {
+        setTimeout(() => icon.classList.remove('animate-spin'), 350);
+      }
+    }
+
+    async function sendOrdersToSupabase() {
+      const parsed = parseBulkNumbers();
+      if (parsed.length === 0) {
+        showToast('Paste at least 1 valid number first', '⚠️');
+        return;
+      }
+
+      const btn = document.getElementById('btnSendOrders');
+      const btnText = document.getElementById('btnSendText');
+      btn.disabled = true;
+      btnText.textContent = 'Sending...';
+
+      try {
+        const payload = parsed.map((item) => ({
+          phone_number: item.phone_number,
+          ussd_code: item.ussd_code,
+          status: 'pending',
+        }));
+
+        const { data, error } = await supabaseClient
+          .from(TABLE_NAME)
+          .insert(payload)
+          .select();
+
+        if (error) {
+          showDbError(error);
+          showToast('Error sending orders. Check SQL.', '❌');
+          return;
+        }
+
+        hideDbError();
+        clearBulkInput();
+        showToast(`${payload.length} number(s) sent live!`, '🚀');
+
+        // Optimistically prepend if realtime hasn't arrived yet
+        if (data && data.length > 0) {
+          const existingIds = new Set(orders.map((o) => o.id));
+          const newRows = data.filter((r) => !existingIds.has(r.id));
+          if (newRows.length > 0) {
+            orders = [...newRows, ...orders];
+            renderAll();
+          }
+        } else {
+          fetchOrders(false);
+        }
+      } catch (err) {
+        showToast('Network error while sending', '❌');
+      } finally {
+        btn.disabled = false;
+        updateBulkPreview();
+      }
+    }
+
+    async function toggleOrderStatus(id, currentStatus) {
+      const nextStatus = currentStatus === 'done' ? 'pending' : 'done';
+
+      // Optimistic UI update
+      const target = orders.find((o) => String(o.id) === String(id));
+      if (target) {
+        target.status = nextStatus;
+        renderAll();
+      }
+
+      try {
+        const { error } = await supabaseClient
+          .from(TABLE_NAME)
+          .update({ status: nextStatus })
+          .eq('id', id);
+
+        if (error) {
+          if (target) target.status = currentStatus;
+          renderAll();
+          showToast('Failed to update status', '❌');
+          return;
+        }
+
+        showToast(
+          nextStatus === 'done' ? 'Marked as Done!' : 'Moved back to Pending',
+          nextStatus === 'done' ? '✅' : '↩️'
+        );
+      } catch (err) {
+        if (target) target.status = currentStatus;
+        renderAll();
+        showToast('Network error updating status', '❌');
+      }
+    }
+
+    async function deleteOrder(id) {
+      const prevOrders = [...orders];
+      orders = orders.filter((o) => String(o.id) !== String(id));
+      renderAll();
+
+      try {
+        const { error } = await supabaseClient
+          .from(TABLE_NAME)
+          .delete()
+          .eq('id', id);
+
+        if (error) {
+          orders = prevOrders;
+          renderAll();
+          showToast('Could not delete order', '❌');
+          return;
+        }
+
+        showToast('Order deleted', '🗑️');
+      } catch (err) {
+        orders = prevOrders;
+        renderAll();
+        showToast('Network error deleting order', '❌');
+      }
+    }
+
+    async function clearCompletedOrders() {
+      const doneOrders = orders.filter((o) => o.status === 'done');
+      if (doneOrders.length === 0) {
+        showToast('No completed orders to clear', 'ℹ️');
+        return;
+      }
+
+      const prevOrders = [...orders];
+      orders = orders.filter((o) => o.status !== 'done');
+      renderAll();
+
+      try {
+        const { error } = await supabaseClient
+          .from(TABLE_NAME)
+          .delete()
+          .eq('status', 'done');
+
+        if (error) {
+          orders = prevOrders;
+          renderAll();
+          showToast('Could not clear completed orders', '❌');
+          return;
+        }
+
+        showToast(`Cleared ${doneOrders.length} completed order(s)`, '🧹');
+      } catch (err) {
+        orders = prevOrders;
+        renderAll();
+        showToast('Network error clearing orders', '❌');
+      }
+    }
+
+    function subscribeRealtime() {
+      try {
+        supabaseClient
+          .channel('public:package_orders')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: TABLE_NAME },
+            (payload) => {
+              if (payload.eventType === 'INSERT') {
+                const exists = orders.some((o) => String(o.id) === String(payload.new.id));
+                if (!exists) {
+                  orders.unshift(payload.new);
+                  renderAll();
+                  if (activeView === 'retailer') {
+                    showToast(`New number: ${payload.new.phone_number}`, '📲');
+                  }
+                }
+              } else if (payload.eventType === 'UPDATE') {
+                orders = orders.map((o) =>
+                  String(o.id) === String(payload.new.id) ? payload.new : o
+                );
+                renderAll();
+              } else if (payload.eventType === 'DELETE') {
+                orders = orders.filter((o) => String(o.id) !== String(payload.old.id));
+                renderAll();
+              }
+            }
+          )
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              setLiveStatus('Live • Realtime Active', true);
+            }
+          });
+      } catch (err) {
+        // Fallback silently; manual refresh still works
+      }
+    }
+
+    // =========================================================
+    // 5. NAVIGATION, FILTERS & MODALS
+    // =========================================================
+    function switchView(view) {
+      activeView = view;
+      const isAdmin = view === 'admin';
+
+      document.getElementById('viewAdmin').classList.toggle('hidden', !isAdmin);
+      document.getElementById('viewRetailer').classList.toggle('hidden', isAdmin);
+
+      // Top segmented toggle
+      document.getElementById('tabAdmin').className = isAdmin
+        ? 'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-ufone-600 shadow-sm'
+        : 'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-white/90 hover:bg-white/10';
+
+      document.getElementById('tabRetailer').className = !isAdmin
+        ? 'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-ufone-600 shadow-sm'
+        : 'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-white/90 hover:bg-white/10';
+
+      // Bottom nav bar
+      document.getElementById('navAdmin').className = isAdmin
+        ? 'flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-ufone-600 bg-ufone-50 transition'
+        : 'flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition';
+
+      document.getElementById('navRetailer').className = !isAdmin
+        ? 'relative flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-ufone-600 bg-ufone-50 transition'
+        : 'relative flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition';
+
+      renderAll();
+    }
+
+    function setAdminFilter(filter) {
+      adminFilter = filter;
+      document.querySelectorAll('.admin-filter-btn').forEach((btn) => {
+        const isActive = btn.dataset.filter === filter;
+        btn.className = isActive
+          ? 'admin-filter-btn py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'admin-filter-btn py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition';
+      });
+      renderAdminList();
+    }
+
+    function setRetailerFilter(filter) {
+      retailerFilter = filter;
+      document.getElementById('retFilterPending').className =
+        filter === 'pending'
+          ? 'py-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition'
+          : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition';
+
+      document.getElementById('retFilterAll').className =
+        filter === 'all'
+          ? 'py-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition'
+          : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition';
+
+      renderRetailerList();
+    }
+
+    function openSqlModal() {
+      document.getElementById('sqlModal').classList.remove('hidden');
+    }
+
+    function closeSqlModal() {
+      document.getElementById('sqlModal').classList.add('hidden');
+    }
+
+    function copySqlCode() {
+      const sql = document.getElementById('sqlCodeBlock').innerText;
+      copyText(sql, 'Setup SQL copied');
+    }
+
+    // =========================================================
+    // 6. RENDERING
+    // =========================================================
+    function renderStats() {
+      const pendingCount = orders.filter((o) => o.status !== 'done').length;
+      const doneCount = orders.filter((o) => o.status === 'done').length;
+
+      document.getElementById('statPending').textContent = pendingCount;
+      document.getElementById('statDone').textContent = doneCount;
+      document.getElementById('statTotal').textContent = orders.length;
+
+      const headerBadge = document.getElementById('retailerBadge');
+      const navBadge = document.getElementById('navRetailerBadge');
+
+      if (pendingCount > 0) {
+        headerBadge.textContent = pendingCount;
+        navBadge.textContent = pendingCount;
+        headerBadge.classList.remove('hidden');
+        navBadge.classList.remove('hidden');
+      } else {
+        headerBadge.classList.add('hidden');
+        navBadge.classList.add('hidden');
+      }
+    }
+
+    function renderAdminList() {
+      const container = document.getElementById('adminOrdersList');
+      const search = (document.getElementById('adminSearch').value || '').toLowerCase().trim();
+
+      const filtered = orders.filter((order) => {
+        if (adminFilter === 'pending' && order.status === 'done') return false;
+        if (adminFilter === 'done' && order.status !== 'done') return false;
+        if (search) {
+          const hay = `${order.phone_number} ${order.ussd_code}`.toLowerCase();
+          return hay.includes(search);
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center">
+            <p class="text-xs font-bold text-slate-600">No orders found</p>
+            <p class="text-[11px] text-slate-400 mt-1">Paste numbers above and tap "Send Numbers Live".</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((order) => {
+          const isDone = order.status === 'done';
+          const badgeClasses = isDone
+            ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+            : 'bg-amber-100 text-amber-700 border-amber-200';
+          const safePhone = escapeHtml(order.phone_number);
+          const safeCode = escapeHtml(order.ussd_code);
+
+          return `
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-extrabold text-slate-900 font-mono truncate">${safePhone}</span>
+                  <span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${badgeClasses}">
+                    ${isDone ? 'Done' : 'Pending'}
+                  </span>
+                </div>
+                <div class="text-[11px] font-mono font-semibold text-ufone-600 mt-1 truncate">
+                  ${safeCode}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${formatTime(order.created_at)}</div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onclick="copyText('${safeCode}', 'Code copied')"
+                  title="Copy USSD Code"
+                  class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteOrder('${escapeHtml(order.id)}')"
+                  title="Delete Order"
+                  class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition active:scale-95"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                  </svg>
+                </button>
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    function renderRetailerList() {
+      const container = document.getElementById('retailerOrdersList');
+      const filtered = orders.filter((o) =>
+        retailerFilter === 'pending' ? o.status !== 'done' : true
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center mb-2">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <p class="text-xs font-extrabold text-slate-700">All caught up!</p>
+            <p class="text-[11px] text-slate-400 mt-1">New numbers from Admin will pop up here instantly.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((order) => {
+          const isDone = order.status === 'done';
+          const safePhone = escapeHtml(order.phone_number);
+          const safeCode = escapeHtml(order.ussd_code);
+          const telHref = buildTelHref(order.ussd_code);
+
+          return `
+            <div class="bg-white rounded-3xl p-4 border ${isDone ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200/80'} shadow-sm space-y-3">
+              <!-- Top row: Raw Number + Status -->
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ufone Number</span>
+                  <div class="text-xl font-extrabold font-mono text-slate-900 tracking-tight">${safePhone}</div>
+                </div>
+                <span class="px-2.5 py-1 text-[10px] font-extrabold rounded-full border ${isDone ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-amber-100 text-amber-700 border-amber-200'}">
+                  ${isDone ? 'DONE' : 'PENDING'}
+                </span>
+              </div>
+
+              <!-- USSD String Box -->
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">USSD Dial String</span>
+                  <span class="text-sm font-mono font-extrabold text-ufone-600 break-all">${safeCode}</span>
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${formatTime(order.created_at)}</span>
+              </div>
+
+              <!-- Copy Buttons Row -->
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onclick="copyText('${safePhone}', 'Number copied')"
+                  class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                  </svg>
+                  Copy Number
+                </button>
+                <button
+                  type="button"
+                  onclick="copyText('${safeCode}', 'Code copied')"
+                  class="py-2.5 px-3 rounded-xl bg-ufone-50 hover:bg-ufone-100 border border-ufone-200/80 active:scale-95 text-ufone-700 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.15 1.586m5.8 0c.065.21.1.433.1.664v.75h-6V4.5c0-.231.035-.454.1-.664M6.75 7.5H4.875c-.621 0-1.125.504-1.125 1.125v12c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V16.5a9 9 0 00-9-9z" />
+                  </svg>
+                  Copy Code
+                </button>
+              </div>
+
+              <!-- Dial Now + Mark Done Row -->
+              <div class="grid grid-cols-5 gap-2">
+                <a
+                  href="${telHref}"
+                  class="col-span-3 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 active:scale-[0.98] text-white text-sm font-extrabold shadow-md shadow-emerald-500/25 transition flex items-center justify-center gap-2"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                  </svg>
+                  Dial Now
+                </a>
+                <button
+                  type="button"
+                  onclick="toggleOrderStatus('${escapeHtml(order.id)}', '${escapeHtml(order.status)}')"
+                  class="col-span-2 py-3 px-3 rounded-2xl ${isDone ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-900 text-white hover:bg-slate-800'} active:scale-[0.98] text-xs font-extrabold transition flex items-center justify-center gap-1"
+                >
+                  ${isDone ? 'Undo' : 'Mark Done'}
+                </button>
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      renderStats();
+      renderAdminList();
+      renderRetailerList();
+    }
+
+    // =========================================================
+    // 7. INITIALIZE
+    // =========================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchOrders(false);
+      subscribeRealtime();
+    });
+  </script>
+</body>
+</html>
