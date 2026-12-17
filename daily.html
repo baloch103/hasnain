@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Daily Khata — Live Supabase Ledger</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #f0fdfa;
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --inc: #15803d;
+      --inc-bg: #dcfce7;
+      --exp: #b91c1c;
+      --exp-bg: #fee2e2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (min-width: 520px) {
+      body {
+        padding: 20px 12px;
+      }
+      .app-shell {
+        min-height: 780px;
+        border-radius: 28px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      padding: 16px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      margin-top: 3px;
+      opacity: 0.95;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #86efac;
+      display: inline-block;
+    }
+
+    .dot.err {
+      background: #fca5a5;
+    }
+
+    .hdr-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .hdr-btn {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sum-box {
+      border-radius: 12px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      text-align: center;
+    }
+
+    .sum-box.exp { background: #fef2f2; border-color: #fecaca; }
+    .sum-box.inc { background: #f0fdf4; border-color: #bbf7d0; }
+
+    .sum-val {
+      font-size: 14px;
+      font-weight: 900;
+      margin-top: 2px;
+    }
+
+    .sum-box.exp .sum-val { color: var(--exp); }
+    .sum-box.inc .sum-val { color: var(--inc); }
+
+    .sum-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .banner {
+      margin: 10px 16px 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--exp-bg);
+      border: 1px solid #fecaca;
+      color: var(--exp);
+      font-size: 11px;
+      display: none;
+    }
+
+    .banner.show {
+      display: block;
+    }
+
+    .main {
+      flex: 1;
+      padding: 14px 16px 28px;
+      overflow-y: auto;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .card-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .type-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .type-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 11px;
+      padding: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .type-btn.active-exp {
+      background: var(--exp-bg);
+      border-color: #fca5a5;
+      color: var(--exp);
+    }
+
+    .type-btn.active-inc {
+      background: var(--inc-bg);
+      border-color: #86efac;
+      color: var(--inc);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .lbl {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .inp, .sel {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #f8fafc;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .row-2 .inp, .row-2 .sel {
+      margin-bottom: 0;
+    }
+
+    .inp:focus, .sel:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.22);
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .save-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 13px;
+      padding: 12px;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .cat-name {
+      font-weight: 800;
+    }
+
+    .cat-amt {
+      font-weight: 900;
+      color: var(--exp);
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .filter-bar .inp, .filter-bar .sel {
+      margin-bottom: 0;
+    }
+
+    .khata-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+
+    .khata-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .khata-cat {
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 5px;
+    }
+
+    .badge.exp {
+      background: var(--exp-bg);
+      color: var(--exp);
+    }
+
+    .badge.inc {
+      background: var(--inc-bg);
+      color: var(--inc);
+    }
+
+    .khata-amt {
+      font-size: 14px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .khata-amt.exp { color: var(--exp); }
+    .khata-amt.inc { color: var(--inc); }
+
+    .khata-note {
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 4px;
+    }
+
+    .khata-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid #f1f5f9;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .del-btn {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: var(--exp);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--muted);
+      font-size: 12px;
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 15px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+      z-index: 50;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-bg.show {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .modal-hdr {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .sql-pre {
+      background: #020617;
+      color: #86efac;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 10px;
+      overflow-x: auto;
+      margin: 0 0 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="header-top">
+        <div>
+          <h1>Daily Khata</h1>
+          <div class="status">
+            <span id="statusDot" class="dot"></span>
+            <span id="statusText">Connecting...</span>
+          </div>
+        </div>
+        <div class="hdr-actions">
+          <button type="button" class="hdr-btn" onclick="openSql()">SQL</button>
+          <button type="button" class="hdr-btn" onclick="loadEntries(true)">Sync</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="summary-grid">
+      <div class="sum-box exp">
+        <div class="sum-lbl">Kharcha (Selected)</div>
+        <div id="sumExpense" class="sum-val">Rs 0</div>
+      </div>
+      <div class="sum-box inc">
+        <div class="sum-lbl">Aamad (Selected)</div>
+        <div id="sumIncome" class="sum-val">Rs 0</div>
+      </div>
+      <div class="sum-box">
+        <div class="sum-lbl">Net Balance</div>
+        <div id="sumNet" class="sum-val">Rs 0</div>
+      </div>
+    </div>
+
+    <div id="errBanner" class="banner"></div>
+
+    <main class="main">
+      <form class="card" onsubmit="addEntry(event)">
+        <h2 class="card-title">New Khata Entry</h2>
+
+        <div class="type-toggle">
+          <button type="button" id="btnExp" class="type-btn active-exp" onclick="setType('expense')">
+            Kharcha (Expense)
+          </button>
+          <button type="button" id="btnInc" class="type-btn" onclick="setType('income')">
+            Aamad (Income)
+          </button>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="amountInput" class="lbl">Amount (Rs)</label>
+            <input id="amountInput" type="number" step="0.01" min="0.01" class="inp" placeholder="e.g. 500" required />
+          </div>
+          <div>
+            <label for="dateInput" class="lbl">Date</label>
+            <input id="dateInput" type="date" class="inp" required />
+          </div>
+        </div>
+
+        <label for="categoryInput" class="lbl">Kis Cheez Ka (Category / Item)</label>
+        <input
+          id="categoryInput"
+          type="text"
+          list="commonCategories"
+          class="inp"
+          placeholder="e.g. Shop Kharcha, Petrol, Khana, Bill..."
+          required
+        />
+        <datalist id="commonCategories">
+          <option value="Shop Kharcha"></option>
+          <option value="Petrol"></option>
+          <option value="Khana / Chai"></option>
+          <option value="Mobile / Load"></option>
+          <option value="Electricity / Bill"></option>
+          <option value="Daily Sale / Income"></option>
+        </datalist>
+
+        <label for="noteInput" class="lbl">Detail / Note (Optional)</label>
+        <input id="noteInput" type="text" class="inp" placeholder="Kahan ya kis liye amount gaya..." />
+
+        <button type="submit" id="saveBtn" class="save-btn">Save to Khata</button>
+      </form>
+
+      <div class="card">
+        <h2 class="card-title">Kis Cheez Par Kitna Kharcha</h2>
+        <div id="categoryBreakdown" class="cat-list"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Khata Entries</h2>
+        <div class="filter-bar">
+          <input id="filterDate" type="date" class="inp" onchange="renderAll()" />
+          <select id="filterType" class="sel" onchange="renderAll()">
+            <option value="all">All</option>
+            <option value="expense">Kharcha Only</option>
+            <option value="income">Aamad Only</option>
+          </select>
+        </div>
+        <input id="searchText" type="text" class="inp" oninput="renderAll()" placeholder="Search cheez ya note..." />
+        <div id="entriesList"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="sqlModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <span>Supabase SQL for Daily Khata</span>
+        <button type="button" class="hdr-btn" onclick="closeSql()">Close</button>
+      </div>
+      <div style="padding:14px;">
+        <pre id="sqlCode" class="sql-pre">create table if not exists public.daily_khata (
+  id uuid default gen_random_uuid() primary key,
+  entry_type text not null default 'expense',
+  category text not null,
+  amount numeric(12, 2) not null,
+  note text default '',
+  entry_date date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
+grant usage on schema public to anon, authenticated;
+grant all on table public.daily_khata to anon, authenticated;
+
+alter table public.daily_khata enable row level security;
+
+drop policy if exists "Allow all access daily khata" on public.daily_khata;
+create policy "Allow all access daily khata"
+  on public.daily_khata for all to anon, authenticated
+  using (true) with check (true);
+
+alter publication supabase_realtime add table public.daily_khata;</pre>
+        <button type="button" class="save-btn" onclick="copySql()">Copy SQL</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://rrudxizhsgfpmlfigqfy.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
+    const TABLE = "daily_khata";
+
+    const
