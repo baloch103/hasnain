@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Daily Khata — Live Supabase Ledger</title>
+  <title>Daily Khata — Mobile Live Ledger</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --primary: #0f766e;
       --primary-dark: #115e59;
       --primary-soft: #f0fdfa;
-      --bg: #eef2f6;
+      --bg: #e2e8f0;
       --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
@@ -19,6 +19,10 @@
       --inc-bg: #dcfce7;
       --exp: #b91c1c;
       --exp-bg: #fee2e2;
+      --settle: #1d4ed8;
+      --settle-bg: #dbeafe;
+      --load: #9a3412;
+      --load-bg: #ffedd5;
     }
 
     * {
@@ -47,12 +51,13 @@
       background: #f8fafc;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+      position: relative;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
     }
 
     @media (min-width: 520px) {
       body {
-        padding: 20px 12px;
+        padding: 16px 10px;
       }
       .app-shell {
         min-height: 780px;
@@ -65,7 +70,7 @@
     .header {
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
       color: #fff;
-      padding: 16px;
+      padding: 14px 14px 12px;
     }
 
     .header-top {
@@ -77,7 +82,7 @@
 
     .header h1 {
       margin: 0;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 900;
     }
 
@@ -86,7 +91,7 @@
       align-items: center;
       gap: 6px;
       font-size: 11px;
-      margin-top: 3px;
+      margin-top: 2px;
       opacity: 0.95;
     }
 
@@ -104,7 +109,7 @@
 
     .hdr-actions {
       display: flex;
-      gap: 6px;
+      gap: 5px;
     }
 
     .hdr-btn {
@@ -112,51 +117,91 @@
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.28);
       border-radius: 10px;
-      padding: 6px 10px;
+      padding: 6px 9px;
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
 
+    .mode-tabs {
+      margin-top: 10px;
+      background: rgba(0, 0, 0, 0.18);
+      padding: 3px;
+      border-radius: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      border: 0;
+      border-radius: 9px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .mode-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+    }
+
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      padding: 10px 16px;
+      gap: 6px;
+      padding: 10px 14px 6px;
+      background: #fff;
+    }
+
+    .summary-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 0 14px 10px;
       background: #fff;
       border-bottom: 1px solid var(--border);
     }
 
     .sum-box {
-      border-radius: 12px;
-      padding: 8px;
+      border-radius: 11px;
+      padding: 7px 6px;
       border: 1px solid var(--border);
       background: #f8fafc;
       text-align: center;
-      cursor: pointer;
     }
 
-    .sum-box.exp { background: #fef2f2; border-color: #fecaca; }
     .sum-box.inc { background: #f0fdf4; border-color: #bbf7d0; }
+    .sum-box.exp { background: #fef2f2; border-color: #fecaca; }
+    .sum-box.bal { background: #f0fdfa; border-color: #99f6e4; }
+    .sum-box.settle { background: #eff6ff; border-color: #bfdbfe; }
+    .sum-box.load { background: #fff7ed; border-color: #fed7aa; }
 
     .sum-val {
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 900;
       margin-top: 2px;
+      word-break: break-word;
     }
 
-    .sum-box.exp .sum-val { color: var(--exp); }
     .sum-box.inc .sum-val { color: var(--inc); }
+    .sum-box.exp .sum-val { color: var(--exp); }
+    .sum-box.bal .sum-val { color: var(--primary-dark); }
+    .sum-box.settle .sum-val { color: var(--settle); }
+    .sum-box.load .sum-val { color: var(--load); }
 
     .sum-lbl {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       color: var(--muted);
     }
 
     .banner {
-      margin: 10px 16px 0;
-      padding: 10px 12px;
+      margin: 8px 14px 0;
+      padding: 9px 11px;
       border-radius: 12px;
       background: var(--exp-bg);
       border: 1px solid #fecaca;
@@ -171,60 +216,31 @@
 
     .main {
       flex: 1;
-      padding: 14px 16px 28px;
+      padding: 12px 14px 28px;
       overflow-y: auto;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
     }
 
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px;
-      margin-bottom: 12px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
     }
 
     .card-title {
-      margin: 0 0 10px;
-      font-size: 14px;
-      font-weight: 800;
-    }
-
-    .type-toggle {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .type-btn {
-      border: 1px solid var(--border);
-      background: #f8fafc;
-      color: var(--text);
-      border-radius: 11px;
-      padding: 9px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .type-btn.active-exp {
-      background: var(--exp-bg);
-      border-color: #fca5a5;
-      color: var(--exp);
-    }
-
-    .type-btn.active-inc {
-      background: var(--inc-bg);
-      border-color: #86efac;
-      color: var(--inc);
-    }
-
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 10px;
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-weight: 900;
     }
 
     .lbl {
@@ -241,14 +257,20 @@
       border-radius: 11px;
       padding: 9px 10px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       background: #f8fafc;
       color: var(--text);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
 
     .row-2 .inp, .row-2 .sel {
-      margin-bottom: 0;
+      margin-bottom: 8px;
     }
 
     .inp:focus, .sel:focus {
@@ -257,11 +279,27 @@
       background: #fff;
     }
 
+    .type-pill-box {
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .type-pill-box.inc { background: var(--inc-bg); color: var(--inc); }
+    .type-pill-box.exp { background: var(--exp-bg); color: var(--exp); }
+    .type-pill-box.settle { background: var(--settle-bg); color: var(--settle); }
+    .type-pill-box.load { background: var(--load-bg); color: var(--load); }
+
     .save-btn {
       width: 100%;
       border: 0;
-      border-radius: 13px;
-      padding: 12px;
+      border-radius: 12px;
+      padding: 11px;
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
       color: #fff;
       font-size: 13px;
@@ -269,152 +307,130 @@
       cursor: pointer;
     }
 
-    .cat-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    .dd-item {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: #f8fafc;
+      margin-bottom: 7px;
+      overflow: hidden;
     }
 
-    .cat-row {
+    .dd-trigger {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 9px 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 8px 10px;
-      font-size: 12px;
-    }
-
-    .cat-name {
-      font-weight: 800;
-    }
-
-    .cat-amt {
-      font-weight: 900;
-      color: var(--exp);
-    }
-
-    .filter-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr auto;
-      gap: 6px;
-      margin-bottom: 10px;
-      align-items: center;
-    }
-
-    .filter-bar .inp, .filter-bar .sel {
-      margin-bottom: 0;
-    }
-
-    .mini-btn {
-      border: 1px solid var(--border);
-      background: #f8fafc;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 9px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .khata-item {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 15px;
-      padding: 11px 12px;
-      margin-bottom: 8px;
-      cursor: pointer;
-    }
-
-    .khata-item.inc-card {
-      border-color: #bbf7d0;
-      background: #fafffc;
-    }
-
-    .khata-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
       gap: 8px;
-    }
-
-    .khata-cat {
-      font-size: 13px;
-      font-weight: 900;
-    }
-
-    .badge {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 999px;
-      margin-left: 5px;
-    }
-
-    .badge.exp {
-      background: var(--exp-bg);
-      color: var(--exp);
-    }
-
-    .badge.inc {
-      background: var(--inc-bg);
-      color: var(--inc);
-    }
-
-    .khata-amt {
-      font-size: 14px;
-      font-weight: 900;
-      white-space: nowrap;
-    }
-
-    .khata-amt.exp { color: var(--exp); }
-    .khata-amt.inc { color: var(--inc); }
-
-    .khata-note {
+      cursor: pointer;
+      text-align: left;
       font-size: 12px;
+    }
+
+    .dd-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dd-arrow {
+      font-size: 10px;
       color: var(--muted);
-      margin-top: 4px;
+      transition: transform 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .dd-item.open .dd-arrow {
+      transform: rotate(90deg);
+    }
+
+    .dd-name {
+      font-weight: 800;
+      color: var(--text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .khata-details {
-      display: none;
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px dashed #cbd5e1;
-      font-size: 12px;
-      color: var(--text);
-      background: #f8fafc;
-      border-radius: 10px;
-      padding: 8px 10px;
+    .dd-amt {
+      font-weight: 900;
+      white-space: nowrap;
     }
 
-    .khata-item.open .khata-details {
+    .dd-amt.inc { color: var(--inc); }
+    .dd-amt.exp { color: var(--exp); }
+    .dd-amt.settle { color: var(--settle); }
+    .dd-amt.load { color: var(--load); }
+
+    .dd-panel {
+      display: none;
+      padding: 8px 10px 10px;
+      border-top: 1px dashed #cbd5e1;
+      background: #fff;
+      font-size: 11px;
+    }
+
+    .dd-item.open .dd-panel {
       display: block;
     }
 
-    .detail-line {
-      margin-bottom: 4px;
+    .dd-entry-line {
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
     }
 
-    .detail-line:last-child {
+    .dd-entry-line:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .filter-grid .inp, .filter-grid .sel {
       margin-bottom: 0;
     }
 
-    .khata-foot {
+    .quick-row {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 8px;
-      padding-top: 7px;
-      border-top: 1px solid #f1f5f9;
-      font-size: 10px;
-      color: var(--muted);
+      gap: 6px;
+      margin-bottom: 8px;
     }
+
+    .mini-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .badge {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .badge.inc { background: var(--inc-bg); color: var(--inc); }
+    .badge.exp { background: var(--exp-bg); color: var(--exp); }
+    .badge.settle { background: var(--settle-bg); color: var(--settle); }
+    .badge.load { background: var(--load-bg); color: var(--load); }
 
     .del-btn {
       border: 1px solid #fecaca;
@@ -425,26 +441,27 @@
       font-size: 10px;
       font-weight: 700;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     .empty {
       text-align: center;
-      padding: 24px 12px;
+      padding: 20px 10px;
       color: var(--muted);
       font-size: 12px;
-      background: #fff;
+      background: #f8fafc;
       border: 1px dashed #cbd5e1;
-      border-radius: 15px;
+      border-radius: 13px;
     }
 
     .toast {
       position: fixed;
-      bottom: 20px;
+      bottom: 18px;
       left: 50%;
       transform: translateX(-50%);
       background: #0f172a;
       color: #fff;
-      padding: 9px 14px;
+      padding: 8px 14px;
       border-radius: 12px;
       font-size: 12px;
       font-weight: 700;
@@ -463,7 +480,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 40;
     }
 
@@ -517,92 +534,141 @@
           <button type="button" class="hdr-btn" onclick="loadEntries(true)">Sync</button>
         </div>
       </div>
+
+      <div class="mode-tabs">
+        <button type="button" id="tabKhata" class="mode-btn active" onclick="switchMode('khata')">
+          Aaj Ka Khata
+        </button>
+        <button type="button" id="tabHistory" class="mode-btn" onclick="switchMode('history')">
+          History
+        </button>
+      </div>
     </header>
 
     <div class="summary-grid">
-      <div class="sum-box exp" onclick="quickFilterType('expense')">
-        <div class="sum-lbl">Kharcha</div>
-        <div id="sumExpense" class="sum-val">Rs 0</div>
-      </div>
-      <div class="sum-box inc" onclick="quickFilterType('income')">
-        <div class="sum-lbl">Aamad (Tap)</div>
+      <div class="sum-box inc">
+        <div class="sum-lbl">Total Aamad (+)</div>
         <div id="sumIncome" class="sum-val">Rs 0</div>
       </div>
-      <div class="sum-box" onclick="quickFilterType('all')">
-        <div class="sum-lbl">Net Balance</div>
-        <div id="sumNet" class="sum-val">Rs 0</div>
+      <div class="sum-box exp">
+        <div class="sum-lbl">Kharcha (-)</div>
+        <div id="sumExpense" class="sum-val">Rs 0</div>
+      </div>
+      <div class="sum-box bal">
+        <div class="sum-lbl">Baqi Raqam</div>
+        <div id="sumBalance" class="sum-val">Rs 0</div>
+      </div>
+    </div>
+
+    <div class="summary-grid-2">
+      <div class="sum-box settle">
+        <div class="sum-lbl">Admin Ko Diya</div>
+        <div id="sumAdminPaid" class="sum-val">Rs 0</div>
+      </div>
+      <div class="sum-box bal">
+        <div class="sum-lbl">Abhi Bacha</div>
+        <div id="sumLeftAfterAdmin" class="sum-val">Rs 0</div>
+      </div>
+      <div class="sum-box load">
+        <div class="sum-lbl">Admin Load</div>
+        <div id="sumAdminLoad" class="sum-val">Rs 0</div>
       </div>
     </div>
 
     <div id="errBanner" class="banner"></div>
 
     <main class="main">
-      <form class="card" onsubmit="addEntry(event)">
-        <h2 class="card-title">New Khata Entry</h2>
+      <!-- AAJ KA KHATA VIEW -->
+      <section id="viewKhata" class="view active">
+        <form class="card" onsubmit="addEntry(event)">
+          <h2 class="card-title">Nayi Entry Darj Karein</h2>
 
-        <div class="type-toggle">
-          <button type="button" id="btnExp" class="type-btn active-exp" onclick="setType('expense')">
-            Kharcha (Expense)
-          </button>
-          <button type="button" id="btnInc" class="type-btn" onclick="setType('income')">
-            Aamad (Income)
-          </button>
-        </div>
-
-        <div class="row-2">
-          <div>
-            <label for="amountInput" class="lbl">Amount (Rs)</label>
-            <input id="amountInput" type="number" step="0.01" min="0.01" class="inp" placeholder="e.g. 500" required />
-          </div>
-          <div>
-            <label for="dateInput" class="lbl">Date (Auto Aaj)</label>
-            <input id="dateInput" type="date" class="inp" required />
-          </div>
-        </div>
-
-        <label for="categoryInput" class="lbl">Kis Cheez Ka (Category / Item)</label>
-        <input
-          id="categoryInput"
-          type="text"
-          list="commonCategories"
-          class="inp"
-          placeholder="e.g. Shop Kharcha, Petrol, Khana, Aamad..."
-          required
-        />
-        <datalist id="commonCategories">
-          <option value="Shop Kharcha"></option>
-          <option value="Petrol"></option>
-          <option value="Khana / Chai"></option>
-          <option value="Mobile / Load"></option>
-          <option value="Electricity / Bill"></option>
-          <option value="Aamad / Sale"></option>
-        </datalist>
-
-        <label for="noteInput" class="lbl">Detail / Note (Optional)</label>
-        <input id="noteInput" type="text" class="inp" placeholder="Kahan se aaya ya kis liye amount gaya..." />
-
-        <button type="submit" id="saveBtn" class="save-btn">Save to Khata</button>
-      </form>
-
-      <div class="card">
-        <h2 class="card-title">Kis Cheez Par Kitna Kharcha</h2>
-        <div id="categoryBreakdown" class="cat-list"></div>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Khata Entries (Tap to Open Detail)</h2>
-        <div class="filter-bar">
-          <input id="filterDate" type="date" class="inp" onchange="renderAll()" />
-          <select id="filterType" class="sel" onchange="renderAll()">
-            <option value="all">All</option>
-            <option value="income">Aamad Only</option>
-            <option value="expense">Kharcha Only</option>
+          <label for="optionSelect" class="lbl">Option / Cheez</label>
+          <select id="optionSelect" class="sel" onchange="syncOptionType()">
+            <optgroup label="Aamad Mein Add Hoga (+)">
+              <option value="Easy Sale|income">Easy Sale Kiya (Aamad +)</option>
+              <option value="Load Sale|income">Load Sale Kiya (Aamad +)</option>
+              <option value="Sim Replacement|income">Sim Replacement (Aamad +)</option>
+              <option value="Sim Disown|income">Sim Disown Raqam (Aamad +)</option>
+              <option value="E Sim Replacement|income">E Sim Replacement Raqam (Aamad +)</option>
+              <option value="Other Aamad|income">Other Aamad (Aamad +)</option>
+            </optgroup>
+            <optgroup label="Aamad Mein Se Minus Hoga (-)">
+              <option value="Easy Load Leya|expense">Easy Load Leya (Kharcha -)</option>
+              <option value="Load Leya|expense">Load Leya (Kharcha -)</option>
+              <option value="Other Kharcha|expense">Other Kharcha (Kharcha -)</option>
+            </optgroup>
+            <optgroup label="Baqi Raqam Admin Ko Transfer / Cash">
+              <option value="Admin Bank Transfer|admin_paid">Baqi Raqam — Admin Bank Transfer</option>
+              <option value="Admin Cash|admin_paid">Baqi Raqam — Admin Cash</option>
+            </optgroup>
+            <optgroup label="Admin Se Mila Load">
+              <option value="Admin Load Diya|admin_load">Admin Ne Load Diya</option>
+            </optgroup>
           </select>
-          <button type="button" class="mini-btn" onclick="showAllDates()">All Dates</button>
+
+          <div id="typeIndicator" class="type-pill-box inc">
+            <span>Hisab: Aamad Mein Add Hoga (+)</span>
+            <span id="typeTag">AAMAD</span>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label for="amountInput" class="lbl">Raqam (Rs)</label>
+              <input id="amountInput" type="number" step="0.01" min="0.01" class="inp" placeholder="e.g. 1000" required />
+            </div>
+            <div>
+              <label for="dateInput" class="lbl">Date (Auto Aaj)</label>
+              <input id="dateInput" type="date" class="inp" required />
+            </div>
+          </div>
+
+          <label for="noteInput" class="lbl">Detail / Note (Optional)</label>
+          <input id="noteInput" type="text" class="inp" placeholder="Bank / Cash / Load / Customer detail..." />
+
+          <button type="submit" id="saveBtn" class="save-btn">Save Entry</button>
+        </form>
+
+        <div class="card">
+          <h2 class="card-title">Option Wise Drill-Down (Tap to Open)</h2>
+          <div id="drillDownList"></div>
         </div>
-        <input id="searchText" type="text" class="inp" oninput="renderAll()" placeholder="Search cheez ya note..." />
-        <div id="entriesList"></div>
-      </div>
+      </section>
+
+      <!-- HISTORY VIEW -->
+      <section id="viewHistory" class="view">
+        <div class="card">
+          <h2 class="card-title">History Filter</h2>
+          <div class="filter-grid">
+            <input id="histDate" type="date" class="inp" onchange="renderAll()" />
+            <select id="histOption" class="sel" onchange="renderAll()">
+              <option value="all">Sab Options</option>
+              <option value="Easy Sale">Easy Sale</option>
+              <option value="Easy Load Leya">Easy Load Leya</option>
+              <option value="Load Sale">Load Sale</option>
+              <option value="Load Leya">Load Leya</option>
+              <option value="Sim Replacement">Sim Replacement</option>
+              <option value="Sim Disown">Sim Disown</option>
+              <option value="E Sim Replacement">E Sim Replacement</option>
+              <option value="Other Aamad">Other Aamad</option>
+              <option value="Other Kharcha">Other Kharcha</option>
+              <option value="Admin Bank Transfer">Admin Bank Transfer</option>
+              <option value="Admin Cash">Admin Cash</option>
+              <option value="Admin Load Diya">Admin Load Diya</option>
+            </select>
+          </div>
+          <div class="quick-row">
+            <button type="button" class="mini-btn" onclick="setHistoryToday()">Aaj Ki History</button>
+            <button type="button" class="mini-btn" onclick="setHistoryAllDates()">Sab Dates History</button>
+          </div>
+          <input id="histSearch" type="text" class="inp" style="margin-bottom:0;" oninput="renderAll()" placeholder="Search note ya option..." />
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">History Records (Tap to Expand)</h2>
+          <div id="historyList"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -617,7 +683,7 @@
       <div style="padding:14px;">
         <pre id="sqlCode" class="sql-pre">create table if not exists public.daily_khata (
   id uuid default gen_random_uuid() primary key,
-  entry_type text not null default 'expense',
+  entry_type text not null default 'income',
   category text not null,
   amount numeric(12, 2) not null,
   note text default '',
@@ -646,13 +712,29 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
     const TABLE = "daily_khata";
 
+    const OPTIONS_ORDER = [
+      "Easy Sale",
+      "Easy Load Leya",
+      "Load Sale",
+      "Load Leya",
+      "Sim Replacement",
+      "Sim Disown",
+      "E Sim Replacement",
+      "Other Aamad",
+      "Other Kharcha",
+      "Admin Bank Transfer",
+      "Admin Cash",
+      "Admin Load Diya"
+    ];
+
     const db = window.supabase && typeof window.supabase.createClient === "function"
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
       : null;
 
     let entries = [];
-    let currentType = "expense";
-    const expandedIds = new Set();
+    let currentMode = "khata";
+    const openDrillKeys = new Set();
+    const openHistoryIds = new Set();
     let toastTimer = null;
 
     function todayISO() {
@@ -705,41 +787,78 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       document.getElementById("statusText").textContent = "Live connected";
     }
 
-    function setType(type) {
-      currentType = type === "income" ? "income" : "expense";
-      document.getElementById("btnExp").className = currentType === "expense" ? "type-btn active-exp" : "type-btn";
-      document.getElementById("btnInc").className = currentType === "income" ? "type-btn active-inc" : "type-btn";
+    function getSelectedOption() {
+      const val = document.getElementById("optionSelect").value || "Easy Sale|income";
+      const [category, type] = val.split("|");
+      return {
+        category: category || "Easy Sale",
+        type: type || "income"
+      };
     }
 
-    function toggleDetails(id, ev) {
+    function syncOptionType() {
+      const opt = getSelectedOption();
+      const box = document.getElementById("typeIndicator");
+      const tag = document.getElementById("typeTag");
+      if (opt.type === "expense") {
+        box.className = "type-pill-box exp";
+        box.firstElementChild.textContent = "Hisab: Aamad Mein Se Minus Hoga (-)";
+        tag.textContent = "KHARCHA (-)";
+      } else if (opt.type === "admin_paid") {
+        box.className = "type-pill-box settle";
+        box.firstElementChild.textContent = "Hisab: Baqi Raqam Mein Se Admin Ko Diya Gaya";
+        tag.textContent = "ADMIN PAID";
+      } else if (opt.type === "admin_load") {
+        box.className = "type-pill-box load";
+        box.firstElementChild.textContent = "Hisab: Admin Se Mila Load Record Hoga";
+        tag.textContent = "ADMIN LOAD";
+      } else {
+        box.className = "type-pill-box inc";
+        box.firstElementChild.textContent = "Hisab: Aamad Mein Add Hoga (+)";
+        tag.textContent = "AAMAD (+)";
+      }
+    }
+
+    function switchMode(mode) {
+      currentMode = mode === "history" ? "history" : "khata";
+      const isHist = currentMode === "history";
+      document.getElementById("tabKhata").classList.toggle("active", !isHist);
+      document.getElementById("tabHistory").classList.toggle("active", isHist);
+      document.getElementById("viewKhata").classList.toggle("active", !isHist);
+      document.getElementById("viewHistory").classList.toggle("active", isHist);
+      renderAll();
+    }
+
+    function toggleDrill(key) {
+      if (openDrillKeys.has(key)) {
+        openDrillKeys.delete(key);
+      } else {
+        openDrillKeys.add(key);
+      }
+      renderDrillDown();
+    }
+
+    function toggleHistCard(id, ev) {
       if (ev && ev.target && ev.target.closest("button")) return;
-      const key = String(id);
-      if (expandedIds.has(key)) {
-        expandedIds.delete(key);
+      const k = String(id);
+      if (openHistoryIds.has(k)) {
+        openHistoryIds.delete(k);
       } else {
-        expandedIds.add(key);
+        openHistoryIds.add(k);
       }
-      renderAll();
+      renderHistory();
     }
 
-    function quickFilterType(type) {
-      document.getElementById("filterType").value = type;
+    function setHistoryToday() {
+      document.getElementById("histDate").value = todayISO();
       renderAll();
-      if (type === "income") {
-        showToast("Aamad (Income) entries dikhaye ja rahe hain");
-      }
+      showToast("Aaj ki date select ho gayi");
     }
 
-    function showAllDates() {
-      const dateFilter = document.getElementById("filterDate");
-      if (dateFilter.value) {
-        dateFilter.value = "";
-        showToast("Sab dates ki entries dikhai ja rahi hain");
-      } else {
-        dateFilter.value = todayISO();
-        showToast("Aaj ki date set ho gayi");
-      }
+    function setHistoryAllDates() {
+      document.getElementById("histDate").value = "";
       renderAll();
+      showToast("Sab dates dikhai ja rahi hain");
     }
 
     async function loadEntries(showMsg = false) {
@@ -769,13 +888,13 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
         return;
       }
 
+      const opt = getSelectedOption();
       const amount = parseFloat(document.getElementById("amountInput").value);
-      const category = document.getElementById("categoryInput").value.trim();
       const note = document.getElementById("noteInput").value.trim();
       const entryDate = document.getElementById("dateInput").value || todayISO();
 
-      if (!(amount > 0) || !category) {
-        showToast("Amount aur cheez ka naam likhein");
+      if (!(amount > 0)) {
+        showToast("Sahi raqam likhein");
         return;
       }
 
@@ -787,8 +906,8 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
         const { data, error } = await db
           .from(TABLE)
           .insert([{
-            entry_type: currentType,
-            category,
+            entry_type: opt.type,
+            category: opt.category,
             amount,
             note,
             entry_date: entryDate
@@ -811,19 +930,18 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
         document.getElementById("amountInput").value = "";
         document.getElementById("noteInput").value = "";
         document.getElementById("dateInput").value = todayISO();
-        document.getElementById("filterDate").value = entryDate;
         renderAll();
-        showToast("Khata entry save ho gayi");
+        showToast("Entry save ho gayi");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Save to Khata";
+        btn.textContent = "Save Entry";
       }
     }
 
     async function deleteEntry(id) {
       const prev = [...entries];
       entries = entries.filter((x) => String(x.id) !== String(id));
-      expandedIds.delete(String(id));
+      openHistoryIds.delete(String(id));
       renderAll();
 
       if (!db) return;
@@ -837,92 +955,182 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       }
     }
 
-    function getFilteredEntries() {
-      const selectedDate = document.getElementById("filterDate").value;
-      const selectedType = document.getElementById("filterType").value;
-      const q = (document.getElementById("searchText").value || "").trim().toLowerCase();
+    function getActiveScopeEntries() {
+      const today = todayISO();
+      if (currentMode === "khata") {
+        const formDate = document.getElementById("dateInput").value || today;
+        return entries.filter((x) => x.entry_date === formDate);
+      }
 
-      return entries.filter((item) => {
-        const matchDate = !selectedDate || item.entry_date === selectedDate;
-        const matchType = selectedType === "all" || item.entry_type === selectedType;
-        const matchText =
-          !q ||
-          String(item.category || "").toLowerCase().includes(q) ||
-          String(item.note || "").toLowerCase().includes(q);
-        return matchDate && matchType && matchText;
+      const hDate = document.getElementById("histDate").value;
+      const hOpt = document.getElementById("histOption").value;
+      const hQ = (document.getElementById("histSearch").value || "").trim().toLowerCase();
+
+      return entries.filter((x) => {
+        const okDate = !hDate || x.entry_date === hDate;
+        const okOpt = hOpt === "all" || x.category === hOpt;
+        const okQ =
+          !hQ ||
+          String(x.category || "").toLowerCase().includes(hQ) ||
+          String(x.note || "").toLowerCase().includes(hQ);
+        return okDate && okOpt && okQ;
       });
     }
 
-    function renderAll() {
-      const filtered = getFilteredEntries();
+    function renderSummary(scoped) {
+      let inc = 0;
+      let exp = 0;
+      let adminPaid = 0;
+      let adminLoad = 0;
 
-      let expTotal = 0;
-      let incTotal = 0;
-      const byCategory = {};
-
-      for (const item of filtered) {
+      for (const item of scoped) {
         const amt = Number(item.amount || 0);
-        if (item.entry_type === "income") {
-          incTotal += amt;
+        if (item.entry_type === "expense") {
+          exp += amt;
+        } else if (item.entry_type === "admin_paid") {
+          adminPaid += amt;
+        } else if (item.entry_type === "admin_load") {
+          adminLoad += amt;
         } else {
-          expTotal += amt;
-          const cat = item.category || "Other";
-          byCategory[cat] = (byCategory[cat] || 0) + amt;
+          inc += amt;
         }
       }
 
-      document.getElementById("sumExpense").textContent = fmtRs(expTotal);
-      document.getElementById("sumIncome").textContent = fmtRs(incTotal);
-      document.getElementById("sumNet").textContent = fmtRs(incTotal - expTotal);
+      const baqiRaqam = inc - exp;
+      const abhiBacha = baqiRaqam - adminPaid;
 
-      const catEntries = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
-      const catEl = document.getElementById("categoryBreakdown");
-      if (!catEntries.length) {
-        catEl.innerHTML = `<div class="empty">Is filter mein koi kharcha nahi hai.</div>`;
-      } else {
-        catEl.innerHTML = catEntries
-          .map(
-            ([cat, amt]) =>
-              `<div class="cat-row"><span class="cat-name">${esc(cat)}</span><span class="cat-amt">${fmtRs(amt)}</span></div>`
-          )
-          .join("");
+      document.getElementById("sumIncome").textContent = fmtRs(inc);
+      document.getElementById("sumExpense").textContent = fmtRs(exp);
+      document.getElementById("sumBalance").textContent = fmtRs(baqiRaqam);
+      document.getElementById("sumAdminPaid").textContent = fmtRs(adminPaid);
+      document.getElementById("sumLeftAfterAdmin").textContent = fmtRs(abhiBacha);
+      document.getElementById("sumAdminLoad").textContent = fmtRs(adminLoad);
+    }
+
+    function badgeForType(type) {
+      if (type === "expense") return `<span class="badge exp">Minus (-)</span>`;
+      if (type === "admin_paid") return `<span class="badge settle">Admin Paid</span>`;
+      if (type === "admin_load") return `<span class="badge load">Admin Load</span>`;
+      return `<span class="badge inc">Add (+)</span>`;
+    }
+
+    function amtClassForType(type) {
+      if (type === "expense") return "exp";
+      if (type === "admin_paid") return "settle";
+      if (type === "admin_load") return "load";
+      return "inc";
+    }
+
+    function signForType(type) {
+      return type === "expense" ? "-" : "+";
+    }
+
+    function renderDrillDown() {
+      const today = todayISO();
+      const formDate = document.getElementById("dateInput").value || today;
+      const dayEntries = entries.filter((x) => x.entry_date === formDate);
+      const container = document.getElementById("drillDownList");
+
+      const grouped = {};
+      for (const item of dayEntries) {
+        const cat = item.category || "Other Aamad";
+        if (!grouped[cat]) {
+          grouped[cat] = { total: 0, type: item.entry_type, items: [] };
+        }
+        grouped[cat].total += Number(item.amount || 0);
+        grouped[cat].items.push(item);
       }
 
-      const listEl = document.getElementById("entriesList");
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="empty">Koi entry nahi mili. Upar form se add karein ya "All Dates" dabayein.</div>`;
+      const orderedKeys = [
+        ...OPTIONS_ORDER.filter((k) => grouped[k]),
+        ...Object.keys(grouped).filter((k) => !OPTIONS_ORDER.includes(k))
+      ];
+
+      if (!orderedKeys.length) {
+        container.innerHTML = `<div class="empty">${esc(formDate)} ke liye abhi koi entry nahi hai.</div>`;
         return;
       }
 
-      listEl.innerHTML = filtered
-        .map((item) => {
-          const isInc = item.entry_type === "income";
-          const isOpen = expandedIds.has(String(item.id));
-          return `
-            <div class="khata-item ${isInc ? "inc-card" : ""} ${isOpen ? "open" : ""}" onclick="toggleDetails('${esc(item.id)}', event)">
-              <div class="khata-top">
+      container.innerHTML = orderedKeys
+        .map((cat) => {
+          const g = grouped[cat];
+          const isOpen = openDrillKeys.has(cat);
+          const subHtml = g.items
+            .map(
+              (r) => `
+              <div class="dd-entry-line">
                 <div>
-                  <span class="khata-cat">${esc(item.category)}</span>
-                  <span class="badge ${isInc ? "inc" : "exp"}">${isInc ? "Aamad" : "Kharcha"}</span>
+                  <strong>${fmtRs(r.amount)}</strong>
+                  ${r.note ? `<div>${esc(r.note)}</div>` : `<div style="color:var(--muted);">No note</div>`}
                 </div>
-                <span class="khata-amt ${isInc ? "inc" : "exp"}">${isInc ? "+" : "-"}${fmtRs(item.amount)}</span>
-              </div>
-              <div class="khata-note">${item.note ? esc(item.note) : "Detail dekhne ke liye tap karein"}</div>
-              <div class="khata-details">
-                <div class="detail-line"><strong>Qisam:</strong> ${isInc ? "Aamad (Income)" : "Kharcha (Expense)"}</div>
-                <div class="detail-line"><strong>Cheez / Category:</strong> ${esc(item.category)}</div>
-                <div class="detail-line"><strong>Amount:</strong> ${fmtRs(item.amount)}</div>
-                <div class="detail-line"><strong>Date & Time:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
-                <div class="detail-line"><strong>Mukammal Detail / Note:</strong> ${item.note ? esc(item.note) : "Koi note darj nahi"}</div>
-              </div>
-              <div class="khata-foot">
-                <span>${esc(item.entry_date || "")} · ${isOpen ? "Hide Detail" : "Open Detail"}</span>
-                <button type="button" class="del-btn" onclick="deleteEntry('${esc(item.id)}')">Delete</button>
+                <div style="text-align:right; color:var(--muted);">
+                  <div>${esc(fmtTime(r.created_at))}</div>
+                  <button type="button" class="del-btn" style="margin-top:3px;" onclick="deleteEntry('${esc(r.id)}')">Del</button>
+                </div>
+              </div>`
+            )
+            .join("");
+
+          return `
+            <div class="dd-item ${isOpen ? "open" : ""}">
+              <button type="button" class="dd-trigger" onclick="toggleDrill('${esc(cat)}')">
+                <div class="dd-left">
+                  <span class="dd-arrow">▶</span>
+                  <span class="dd-name">${esc(cat)}</span>
+                  ${badgeForType(g.type)}
+                </div>
+                <span class="dd-amt ${amtClassForType(g.type)}">${signForType(g.type)}${fmtRs(g.total)}</span>
+              </button>
+              <div class="dd-panel">${subHtml}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderHistory() {
+      const scoped = getActiveScopeEntries();
+      const container = document.getElementById("historyList");
+
+      if (!scoped.length) {
+        container.innerHTML = `<div class="empty">Is history filter mein koi record nahi hai.</div>`;
+        return;
+      }
+
+      container.innerHTML = scoped
+        .map((item) => {
+          const isOpen = openHistoryIds.has(String(item.id));
+          return `
+            <div class="dd-item ${isOpen ? "open" : ""}">
+              <button type="button" class="dd-trigger" onclick="toggleHistCard('${esc(item.id)}', event)">
+                <div class="dd-left">
+                  <span class="dd-arrow">▶</span>
+                  <span class="dd-name">${esc(item.category)}</span>
+                  ${badgeForType(item.entry_type)}
+                </div>
+                <span class="dd-amt ${amtClassForType(item.entry_type)}">${signForType(item.entry_type)}${fmtRs(item.amount)}</span>
+              </button>
+              <div class="dd-panel">
+                <div class="dd-entry-line">
+                  <div>
+                    <div><strong>Option:</strong> ${esc(item.category)}</div>
+                    <div><strong>Date:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
+                    <div><strong>Note:</strong> ${item.note ? esc(item.note) : "Koi note nahi"}</div>
+                  </div>
+                  <button type="button" class="del-btn" onclick="deleteEntry('${esc(item.id)}')">Delete</button>
+                </div>
               </div>
             </div>
           `;
         })
         .join("");
+    }
+
+    function renderAll() {
+      const scoped = getActiveScopeEntries();
+      renderSummary(scoped);
+      renderDrillDown();
+      renderHistory();
     }
 
     function openSql() {
@@ -951,12 +1159,13 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     window.addEventListener("DOMContentLoaded", () => {
       const today = todayISO();
       document.getElementById("dateInput").value = today;
-      document.getElementById("filterDate").value = today;
+      document.getElementById("histDate").value = today;
+      syncOptionType();
       renderAll();
       loadEntries(false);
 
       if (db) {
-        db.channel("daily_khata_live")
+        db.channel("daily_khata_mobile_live")
           .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => loadEntries(false))
           .subscribe();
       }
