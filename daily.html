@@ -9,7 +9,6 @@
     :root {
       --primary: #0f766e;
       --primary-dark: #115e59;
-      --primary-soft: #f0fdfa;
       --bg: #e2e8f0;
       --card: #ffffff;
       --text: #0f172a;
@@ -378,16 +377,45 @@
     }
 
     .dd-entry-line {
-      padding: 6px 0;
+      padding: 7px 0;
       border-bottom: 1px solid #f1f5f9;
       display: flex;
       justify-content: space-between;
+      align-items: flex-start;
       gap: 8px;
     }
 
     .dd-entry-line:last-child {
       border-bottom: 0;
       padding-bottom: 0;
+    }
+
+    .act-group {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .edit-btn {
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: var(--settle);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .del-btn {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: var(--exp);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     .filter-grid {
@@ -431,18 +459,6 @@
     .badge.exp { background: var(--exp-bg); color: var(--exp); }
     .badge.settle { background: var(--settle-bg); color: var(--settle); }
     .badge.load { background: var(--load-bg); color: var(--load); }
-
-    .del-btn {
-      border: 1px solid #fecaca;
-      background: #fef2f2;
-      color: var(--exp);
-      border-radius: 8px;
-      padding: 4px 8px;
-      font-size: 10px;
-      font-weight: 700;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
 
     .empty {
       text-align: center;
@@ -547,11 +563,11 @@
 
     <div class="summary-grid">
       <div class="sum-box inc">
-        <div class="sum-lbl">Total Aamad (+)</div>
+        <div class="sum-lbl">Total Aamad</div>
         <div id="sumIncome" class="sum-val">Rs 0</div>
       </div>
       <div class="sum-box exp">
-        <div class="sum-lbl">Kharcha (-)</div>
+        <div class="sum-lbl">Kharcha</div>
         <div id="sumExpense" class="sum-val">Rs 0</div>
       </div>
       <div class="sum-box bal">
@@ -570,7 +586,7 @@
         <div id="sumLeftAfterAdmin" class="sum-val">Rs 0</div>
       </div>
       <div class="sum-box load">
-        <div class="sum-lbl">Admin Load</div>
+        <div class="sum-lbl">Load Leya</div>
         <div id="sumAdminLoad" class="sum-val">Rs 0</div>
       </div>
     </div>
@@ -585,30 +601,30 @@
 
           <label for="optionSelect" class="lbl">Option / Cheez</label>
           <select id="optionSelect" class="sel" onchange="syncOptionType()">
-            <optgroup label="Aamad Mein Add Hoga (+)">
-              <option value="Easy Sale|income">Easy Sale Kiya (Aamad +)</option>
-              <option value="Load Sale|income">Load Sale Kiya (Aamad +)</option>
-              <option value="Sim Replacement|income">Sim Replacement (Aamad +)</option>
-              <option value="Sim Disown|income">Sim Disown Raqam (Aamad +)</option>
-              <option value="E Sim Replacement|income">E Sim Replacement Raqam (Aamad +)</option>
-              <option value="Other Aamad|income">Other Aamad (Aamad +)</option>
+            <optgroup label="Aamad">
+              <option value="Easy Sale|income">Easy Sale</option>
+              <option value="Load Sale|income">Load Sale</option>
+              <option value="Sim Replacement|income">Sim Replacement</option>
+              <option value="Sim Disown|income">Sim Disown</option>
+              <option value="E Sim Replacement|income">E Sim Replacement</option>
+              <option value="Other Aamad|income">Other Aamad</option>
             </optgroup>
-            <optgroup label="Aamad Mein Se Minus Hoga (-)">
-              <option value="Easy Load Leya|expense">Easy Load Leya (Kharcha -)</option>
-              <option value="Load Leya|expense">Load Leya (Kharcha -)</option>
-              <option value="Other Kharcha|expense">Other Kharcha (Kharcha -)</option>
+            <optgroup label="Kharcha">
+              <option value="Easy Load Leya|expense">Easy Load Leya</option>
+              <option value="Load Leya|expense">Load Leya</option>
+              <option value="Other Kharcha|expense">Other Kharcha</option>
             </optgroup>
-            <optgroup label="Baqi Raqam Admin Ko Transfer / Cash">
-              <option value="Admin Bank Transfer|admin_paid">Baqi Raqam — Admin Bank Transfer</option>
-              <option value="Admin Cash|admin_paid">Baqi Raqam — Admin Cash</option>
+            <optgroup label="Admin Ko Cash / Bank Diya">
+              <option value="Admin Cash Diya|admin_paid">Admin Cash Diya</option>
+              <option value="Admin Bank Diya|admin_paid">Admin Bank Diya</option>
             </optgroup>
-            <optgroup label="Admin Se Mila Load">
-              <option value="Admin Load Diya|admin_load">Admin Ne Load Diya</option>
+            <optgroup label="Admin Se Load Leya">
+              <option value="Admin Load Leya|admin_load">Admin Load Leya</option>
             </optgroup>
           </select>
 
           <div id="typeIndicator" class="type-pill-box inc">
-            <span>Hisab: Aamad Mein Add Hoga (+)</span>
+            <span>Hisab: Aamad Mein Add Hoga</span>
             <span id="typeTag">AAMAD</span>
           </div>
 
@@ -624,7 +640,7 @@
           </div>
 
           <label for="noteInput" class="lbl">Detail / Note (Optional)</label>
-          <input id="noteInput" type="text" class="inp" placeholder="Bank / Cash / Load / Customer detail..." />
+          <input id="noteInput" type="text" class="inp" placeholder="Cash / Bank / Load / Customer detail..." />
 
           <button type="submit" id="saveBtn" class="save-btn">Save Entry</button>
         </form>
@@ -652,9 +668,9 @@
               <option value="E Sim Replacement">E Sim Replacement</option>
               <option value="Other Aamad">Other Aamad</option>
               <option value="Other Kharcha">Other Kharcha</option>
-              <option value="Admin Bank Transfer">Admin Bank Transfer</option>
-              <option value="Admin Cash">Admin Cash</option>
-              <option value="Admin Load Diya">Admin Load Diya</option>
+              <option value="Admin Cash Diya">Admin Cash Diya</option>
+              <option value="Admin Bank Diya">Admin Bank Diya</option>
+              <option value="Admin Load Leya">Admin Load Leya</option>
             </select>
           </div>
           <div class="quick-row">
@@ -670,6 +686,59 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- EDIT ENTRY MODAL -->
+  <div id="editModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <span>Edit Entry</span>
+        <button type="button" class="hdr-btn" onclick="closeEdit()">Close</button>
+      </div>
+      <form style="padding:14px;" onsubmit="saveEdit(event)">
+        <input type="hidden" id="editId" />
+
+        <label for="editOptionSelect" class="lbl">Option / Cheez</label>
+        <select id="editOptionSelect" class="sel">
+          <optgroup label="Aamad">
+            <option value="Easy Sale|income">Easy Sale</option>
+            <option value="Load Sale|income">Load Sale</option>
+            <option value="Sim Replacement|income">Sim Replacement</option>
+            <option value="Sim Disown|income">Sim Disown</option>
+            <option value="E Sim Replacement|income">E Sim Replacement</option>
+            <option value="Other Aamad|income">Other Aamad</option>
+          </optgroup>
+          <optgroup label="Kharcha">
+            <option value="Easy Load Leya|expense">Easy Load Leya</option>
+            <option value="Load Leya|expense">Load Leya</option>
+            <option value="Other Kharcha|expense">Other Kharcha</option>
+          </optgroup>
+          <optgroup label="Admin Ko Cash / Bank Diya">
+            <option value="Admin Cash Diya|admin_paid">Admin Cash Diya</option>
+            <option value="Admin Bank Diya|admin_paid">Admin Bank Diya</option>
+          </optgroup>
+          <optgroup label="Admin Se Load Leya">
+            <option value="Admin Load Leya|admin_load">Admin Load Leya</option>
+          </optgroup>
+        </select>
+
+        <div class="row-2">
+          <div>
+            <label for="editAmount" class="lbl">Raqam (Rs)</label>
+            <input id="editAmount" type="number" step="0.01" min="0.01" class="inp" required />
+          </div>
+          <div>
+            <label for="editDate" class="lbl">Date</label>
+            <input id="editDate" type="date" class="inp" required />
+          </div>
+        </div>
+
+        <label for="editNote" class="lbl">Detail / Note</label>
+        <input id="editNote" type="text" class="inp" />
+
+        <button type="submit" id="editSaveBtn" class="save-btn">Update Entry</button>
+      </form>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -722,9 +791,9 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       "E Sim Replacement",
       "Other Aamad",
       "Other Kharcha",
-      "Admin Bank Transfer",
-      "Admin Cash",
-      "Admin Load Diya"
+      "Admin Cash Diya",
+      "Admin Bank Diya",
+      "Admin Load Leya"
     ];
 
     const db = window.supabase && typeof window.supabase.createClient === "function"
@@ -802,20 +871,20 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const tag = document.getElementById("typeTag");
       if (opt.type === "expense") {
         box.className = "type-pill-box exp";
-        box.firstElementChild.textContent = "Hisab: Aamad Mein Se Minus Hoga (-)";
-        tag.textContent = "KHARCHA (-)";
+        box.firstElementChild.textContent = "Hisab: Kharcha (Aamad Mein Se Minus)";
+        tag.textContent = "KHARCHA";
       } else if (opt.type === "admin_paid") {
         box.className = "type-pill-box settle";
-        box.firstElementChild.textContent = "Hisab: Baqi Raqam Mein Se Admin Ko Diya Gaya";
-        tag.textContent = "ADMIN PAID";
+        box.firstElementChild.textContent = "Hisab: Admin Ko Diya Gaya";
+        tag.textContent = "DIYA";
       } else if (opt.type === "admin_load") {
         box.className = "type-pill-box load";
-        box.firstElementChild.textContent = "Hisab: Admin Se Mila Load Record Hoga";
-        tag.textContent = "ADMIN LOAD";
+        box.firstElementChild.textContent = "Hisab: Admin Se Load Leya Gaya";
+        tag.textContent = "LOAD LEYA";
       } else {
         box.className = "type-pill-box inc";
-        box.firstElementChild.textContent = "Hisab: Aamad Mein Add Hoga (+)";
-        tag.textContent = "AAMAD (+)";
+        box.firstElementChild.textContent = "Hisab: Aamad Mein Add Hoga";
+        tag.textContent = "AAMAD";
       }
     }
 
@@ -859,6 +928,69 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       document.getElementById("histDate").value = "";
       renderAll();
       showToast("Sab dates dikhai ja rahi hain");
+    }
+
+    function openEdit(id) {
+      const item = entries.find((x) => String(x.id) === String(id));
+      if (!item) return;
+      document.getElementById("editId").value = item.id;
+      const combo = `${item.category}\vert{}${item.entry_type}`;
+      const sel = document.getElementById("editOptionSelect");
+      const hasOption = Array.from(sel.options).some((o) => o.value === combo);
+      sel.value = hasOption ? combo : "Other Aamad|income";
+      document.getElementById("editAmount").value = item.amount;
+      document.getElementById("editDate").value = item.entry_date || todayISO();
+      document.getElementById("editNote").value = item.note || "";
+      document.getElementById("editModal").classList.add("show");
+    }
+
+    function closeEdit() {
+      document.getElementById("editModal").classList.remove("show");
+    }
+
+    async function saveEdit(ev) {
+      ev.preventDefault();
+      const id = document.getElementById("editId").value;
+      const [category, entry_type] = document.getElementById("editOptionSelect").value.split("|");
+      const amount = parseFloat(document.getElementById("editAmount").value);
+      const entry_date = document.getElementById("editDate").value || todayISO();
+      const note = document.getElementById("editNote").value.trim();
+
+      if (!(amount > 0)) {
+        showToast("Sahi raqam likhein");
+        return;
+      }
+
+      const btn = document.getElementById("editSaveBtn");
+      btn.disabled = true;
+      btn.textContent = "Updating...";
+
+      try {
+        const updatedFields = {
+          category: category || "Other Aamad",
+          entry_type: entry_type || "income",
+          amount,
+          entry_date,
+          note
+        };
+
+        if (db) {
+          const { error } = await db.from(TABLE).update(updatedFields).eq("id", id);
+          if (error) {
+            setBanner(error.message);
+            showToast("Update fail hua");
+            return;
+          }
+        }
+
+        entries = entries.map((x) => (String(x.id) === String(id) ? { ...x, ...updatedFields } : x));
+        closeEdit();
+        renderAll();
+        showToast("Entry update ho gayi");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Update Entry";
+      }
     }
 
     async function loadEntries(showMsg = false) {
@@ -1007,11 +1139,14 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       document.getElementById("sumAdminLoad").textContent = fmtRs(adminLoad);
     }
 
-    function badgeForType(type) {
-      if (type === "expense") return `<span class="badge exp">Minus (-)</span>`;
-      if (type === "admin_paid") return `<span class="badge settle">Admin Paid</span>`;
-      if (type === "admin_load") return `<span class="badge load">Admin Load</span>`;
-      return `<span class="badge inc">Add (+)</span>`;
+    function badgeForItem(item) {
+      if (item.entry_type === "expense") return `<span class="badge exp">Kharcha</span>`;
+      if (item.entry_type === "admin_paid") {
+        const isCash = String(item.category || "").toLowerCase().includes("cash");
+        return `<span class="badge settle">${isCash ? "Cash Diya" : "Bank Diya"}</span>`;
+      }
+      if (item.entry_type === "admin_load") return `<span class="badge load">Load Leya</span>`;
+      return `<span class="badge inc">Aamad</span>`;
     }
 
     function amtClassForType(type) {
@@ -1060,12 +1195,12 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
               (r) => `
               <div class="dd-entry-line">
                 <div>
-                  <strong>${fmtRs(r.amount)}</strong>
-                  ${r.note ? `<div>${esc(r.note)}</div>` : `<div style="color:var(--muted);">No note</div>`}
+                  <strong>${fmtRs(r.amount)}</strong>${r.note ? `<div>${esc(r.note)}</div>` : `<div style="color:var(--muted);">No note</div>`}
+                  <div style="color:var(--muted); font-size:10px;">${esc(fmtTime(r.created_at))}</div>
                 </div>
-                <div style="text-align:right; color:var(--muted);">
-                  <div>${esc(fmtTime(r.created_at))}</div>
-                  <button type="button" class="del-btn" style="margin-top:3px;" onclick="deleteEntry('${esc(r.id)}')">Del</button>
+                <div class="act-group">
+                  <button type="button" class="edit-btn" onclick="openEdit('${esc(r.id)}')">Edit</button>
+                  <button type="button" class="del-btn" onclick="deleteEntry('${esc(r.id)}')">Del</button>
                 </div>
               </div>`
             )
@@ -1076,8 +1211,7 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
               <button type="button" class="dd-trigger" onclick="toggleDrill('${esc(cat)}')">
                 <div class="dd-left">
                   <span class="dd-arrow">▶</span>
-                  <span class="dd-name">${esc(cat)}</span>
-                  ${badgeForType(g.type)}
+                  <span class="dd-name">${esc(cat)}</span>${badgeForItem({ entry_type: g.type, category: cat })}
                 </div>
                 <span class="dd-amt ${amtClassForType(g.type)}">${signForType(g.type)}${fmtRs(g.total)}</span>
               </button>
@@ -1105,72 +1239,4 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
               <button type="button" class="dd-trigger" onclick="toggleHistCard('${esc(item.id)}', event)">
                 <div class="dd-left">
                   <span class="dd-arrow">▶</span>
-                  <span class="dd-name">${esc(item.category)}</span>
-                  ${badgeForType(item.entry_type)}
-                </div>
-                <span class="dd-amt ${amtClassForType(item.entry_type)}">${signForType(item.entry_type)}${fmtRs(item.amount)}</span>
-              </button>
-              <div class="dd-panel">
-                <div class="dd-entry-line">
-                  <div>
-                    <div><strong>Option:</strong> ${esc(item.category)}</div>
-                    <div><strong>Date:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
-                    <div><strong>Note:</strong> ${item.note ? esc(item.note) : "Koi note nahi"}</div>
-                  </div>
-                  <button type="button" class="del-btn" onclick="deleteEntry('${esc(item.id)}')">Delete</button>
-                </div>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-    }
-
-    function renderAll() {
-      const scoped = getActiveScopeEntries();
-      renderSummary(scoped);
-      renderDrillDown();
-      renderHistory();
-    }
-
-    function openSql() {
-      document.getElementById("sqlModal").classList.add("show");
-    }
-
-    function closeSql() {
-      document.getElementById("sqlModal").classList.remove("show");
-    }
-
-    function copySql() {
-      const txt = document.getElementById("sqlCode").textContent.trim();
-      const ta = document.createElement("textarea");
-      ta.value = txt;
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-        showToast("SQL copied");
-      } catch (_) {
-        showToast("Copy failed");
-      }
-      document.body.removeChild(ta);
-    }
-
-    window.addEventListener("DOMContentLoaded", () => {
-      const today = todayISO();
-      document.getElementById("dateInput").value = today;
-      document.getElementById("histDate").value = today;
-      syncOptionType();
-      renderAll();
-      loadEntries(false);
-
-      if (db) {
-        db.channel("daily_khata_mobile_live")
-          .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => loadEntries(false))
-          .subscribe();
-      }
-      setInterval(() => loadEntries(false), 5000);
-    });
-  </script>
-</body>
-</html>
+                  <span class="dd-name">${esc(item.category
