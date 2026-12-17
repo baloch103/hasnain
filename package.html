@@ -378,6 +378,40 @@
       min-width: 0;
     }
 
+    .pin-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pin-input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      background: #f8fafc;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .pin-hint {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .pin-hint code {
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 6px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
     textarea.excel-box {
       width: 100%;
       min-height: 112px;
@@ -891,7 +925,7 @@
           <div id="previewBox" class="preview-box">
             <div class="preview-head">
               <span>Ready: <span id="previewCount">0</span></span>
-              <span>Format: PREFIX + NUMBER + #</span>
+              <span id="previewFormatLabel">Format: *9090*2*3*number#</span>
             </div>
             <div id="previewList" class="preview-list"></div>
           </div>
@@ -925,6 +959,30 @@
 
       <!-- RETAILER PANEL -->
       <section id="panelRetailer" class="panel">
+        <div class="card" style="margin-bottom:10px;">
+          <label for="retailerPinInput" class="field-label">Retailer 6-Digit Code (Optional)</label>
+          <div class="pin-bar">
+            <input
+              id="retailerPinInput"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              class="pin-input"
+              placeholder="6 digits"
+              oninput="handleRetailerPinInput()"
+            />
+            <button type="button" class="btn-secondary" style="padding:9px 12px;" onclick="saveRetailerPin()">
+              Save
+            </button>
+            <button type="button" class="btn-danger-sm" style="padding:9px 10px;" onclick="clearRetailerPin()">
+              Clear
+            </button>
+          </div>
+          <div id="retailerPinHint" class="pin-hint">
+            With 6-digit code: <code>*9090*2*3*number*code#</code> · Without code: <code>*9090*2*3*number#</code>
+          </div>
+        </div>
+
         <div class="section-top">
           <h2>Retailer Panel</h2>
           <span class="pill pending">Auto Sync</span>
@@ -963,7 +1021,18 @@
         <label for="editNumber" class="field-label">Phone Number</label>
         <input id="editNumber" type="text" class="edit-input" oninput="syncEditCode()" required />
 
-        <label for="editCode" class="field-label">USSD Code</label>
+        <label for="editPin" class="field-label">6-Digit Code (Optional)</label>
+        <input
+          id="editPin"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          class="edit-input"
+          placeholder="Leave empty for *9090*2*3*number#"
+          oninput="syncEditCode()"
+        />
+
+        <label for="editCode" class="field-label">Final Dial String</label>
         <input id="editCode" type="text" class="edit-input" required />
 
         <div class="btn-row" style="margin-top:14px;">
@@ -1010,6 +1079,7 @@ alter publication supabase_realtime add table public.package_orders;</pre>
     const SUPABASE_URL = "https://rrudxizhsgfpmlfigqfy.supabase.co";
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
     const TABLE = "package_orders";
+    const PIN_STORAGE_KEY = "ufone_retailer_6digit_pin";
 
     const PASSWORDS = {
       retailer: "R12345",
@@ -1026,12 +1096,32 @@ alter publication supabase_realtime add table public.package_orders;</pre>
     }
 
     let orders = [];
-    let authenticatedRole = null; // "admin" | "retailer" | null
+    let retailerPin = loadSavedPin();
+    let authenticatedRole = null;
     let selectedLoginRole = "retailer";
     let currentView = "retailer";
     let adminFilter = "pending";
     let retailerFilter = "pending";
     let toastTimeout = null;
+
+    function loadSavedPin() {
+      try {
+        const saved = (localStorage.getItem(PIN_STORAGE_KEY) || "").replace(/\D/g, "").slice(0, 6);
+        return saved.length === 6 ? saved : "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function persistPin(pin) {
+      try {
+        if (pin) {
+          localStorage.setItem(PIN_STORAGE_KEY, pin);
+        } else {
+          localStorage.removeItem(PIN_STORAGE_KEY);
+        }
+      } catch (_) {}
+    }
 
     function toast(msg) {
       const el = document.getElementById("toast");
@@ -1142,9 +1232,75 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       return d;
     }
 
+    function formatDialCode(number, rawCode, customPin) {
+      const cleanNum = cleanNumber(number);
+      const pinDigits = String(customPin ?? retailerPin ?? "").replace(/\D/g, "").slice(0, 6);
+
+      if (pinDigits.length === 6 && cleanNum) {
+        const prefixMatch = String(rawCode || "").match(/^(\*[^*#]+(?:\*[^*#]+)*\*)/);
+        const prefix = prefixMatch ? prefixMatch[1] : ((document.getElementById("ussdPrefix")?.value || "*9090*2*3*").trim());
+        const normalizedPrefix = prefix.endsWith("*") ? prefix : prefix + "*";
+        return `${normalizedPrefix}${cleanNum}*${pinDigits}#`;
+      }
+
+      if (rawCode && String(rawCode).trim()) {
+        return String(rawCode).trim();
+      }
+
+      const prefix = ((document.getElementById("ussdPrefix")?.value || "*9090*2*3*").trim());
+      const normalizedPrefix = prefix.endsWith("*") ? prefix : prefix + "*";
+      return `${normalizedPrefix}${cleanNum}#`;
+    }
+
+    function getEffectiveCode(order) {
+      return formatDialCode(order.number, order.ussd_code, retailerPin);
+    }
+
+    function handleRetailerPinInput() {
+      const input = document.getElementById("retailerPinInput");
+      const digits = input.value.replace(/\D/g, "").slice(0, 6);
+      if (input.value !== digits) {
+        input.value = digits;
+      }
+      renderRetailerPinHint(digits);
+    }
+
+    function saveRetailerPin() {
+      const digits = (document.getElementById("retailerPinInput").value || "").replace(/\D/g, "").slice(0, 6);
+      if (digits.length > 0 && digits.length < 6) {
+        toast("Enter exact 6 digits or clear");
+        return;
+      }
+      retailerPin = digits;
+      persistPin(retailerPin);
+      renderRetailerPinHint(retailerPin);
+      renderAll();
+      toast(retailerPin ? `6-digit code set: ${retailerPin}` : "6-digit code cleared");
+    }
+
+    function clearRetailerPin() {
+      retailerPin = "";
+      document.getElementById("retailerPinInput").value = "";
+      persistPin("");
+      renderRetailerPinHint("");
+      renderAll();
+      toast("6-digit code removed");
+    }
+
+    function renderRetailerPinHint(currentVal) {
+      const hint = document.getElementById("retailerPinHint");
+      const active = (currentVal || "").length === 6 ? currentVal : retailerPin;
+      if (active.length === 6) {
+        hint.innerHTML = `Active dial format: <code>*9090*2*3*number*${esc(active)}#</code>`;
+      } else {
+        hint.innerHTML = `With 6-digit code: <code>*9090*2*3*number*code#</code> · Without code: <code>*9090*2*3*number#</code>`;
+      }
+    }
+
     function parseNumbers() {
       const raw = document.getElementById("excelInput").value || "";
-      const prefix = (document.getElementById("ussdPrefix").value || "*9090*2*3*").trim();
+      const prefixRaw = (document.getElementById("ussdPrefix").value || "*9090*2*3*").trim();
+      const prefix = prefixRaw.endsWith("*") ? prefixRaw : prefixRaw + "*";
       const chunks = raw.split(/[\n\r,;\t]+/);
       const out = [];
       const seen = new Set();
@@ -1158,7 +1314,7 @@ alter publication supabase_realtime add table public.package_orders;</pre>
             const num = cleanNumber(digits);
             if (num.length >= 10 && !seen.has(num)) {
               seen.add(num);
-              out.push({ number: num, ussd_code: `${prefix}${num}#` });
+              out.push({ number: num, ussd_code: formatDialCode(num, `${prefix}${num}#`, "") });
             }
             acc = "";
           } else {
@@ -1167,7 +1323,7 @@ alter publication supabase_realtime add table public.package_orders;</pre>
               const num = cleanNumber(acc);
               if (num.length >= 10 && !seen.has(num)) {
                 seen.add(num);
-                out.push({ number: num, ussd_code: `${prefix}${num}#` });
+                out.push({ number: num, ussd_code: formatDialCode(num, `${prefix}${num}#`, "") });
               }
               acc = "";
             }
@@ -1181,6 +1337,11 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       const list = parseNumbers();
       const box = document.getElementById("previewBox");
       const btn = document.getElementById("btnSend");
+      const prefixRaw = (document.getElementById("ussdPrefix").value || "*9090*2*3*").trim();
+      const prefix = prefixRaw.endsWith("*") ? prefixRaw : prefixRaw + "*";
+
+      document.getElementById("previewFormatLabel").textContent =
+        retailerPin.length === 6 ? `Format: ${prefix}number*${retailerPin}#` : `Format: ${prefix}number#`;
 
       if (!list.length) {
         box.classList.remove("show");
@@ -1194,7 +1355,7 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       document.getElementById("previewList").innerHTML = list
         .map(
           (x) =>
-            `<div class="preview-item"><span>${esc(x.number)}</span><span class="preview-code">${esc(x.ussd_code)}</span></div>`
+            `<div class="preview-item"><span>${esc(x.number)}</span><span class="preview-code">${esc(formatDialCode(x.number, x.ussd_code, retailerPin))}</span></div>`
         )
         .join("");
     }
@@ -1326,9 +1487,12 @@ alter publication supabase_realtime add table public.package_orders;</pre>
     function openEditModal(id) {
       const target = orders.find((o) => String(o.id) === String(id));
       if (!target) return;
+      const effective = getEffectiveCode(target);
+      const pinMatch = String(effective).match(/\*(\d{6})#$/);
       document.getElementById("editOrderId").value = String(target.id);
       document.getElementById("editNumber").value = target.number;
-      document.getElementById("editCode").value = target.ussd_code;
+      document.getElementById("editPin").value = pinMatch ? pinMatch[1] : retailerPin;
+      document.getElementById("editCode").value = effective;
       document.getElementById("editModal").classList.add("show");
     }
 
@@ -1337,11 +1501,15 @@ alter publication supabase_realtime add table public.package_orders;</pre>
     }
 
     function syncEditCode() {
-      const prefix = (document.getElementById("ussdPrefix").value || "*9090*2*3*").trim();
+      const pinInput = document.getElementById("editPin");
+      const pinDigits = pinInput.value.replace(/\D/g, "").slice(0, 6);
+      if (pinInput.value !== pinDigits) {
+        pinInput.value = pinDigits;
+      }
       const num = cleanNumber(document.getElementById("editNumber").value);
       if (num) {
         document.getElementById("editNumber").value = num;
-        document.getElementById("editCode").value = `${prefix}${num}#`;
+        document.getElementById("editCode").value = formatDialCode(num, "", pinDigits);
       }
     }
 
@@ -1349,7 +1517,18 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       ev.preventDefault();
       const id = document.getElementById("editOrderId").value;
       const num = cleanNumber(document.getElementById("editNumber").value);
-      const code = document.getElementById("editCode").value.trim();
+      const pinDigits = (document.getElementById("editPin").value || "").replace(/\D/g, "").slice(0, 6);
+      if (pinDigits.length > 0 && pinDigits.length < 6) {
+        toast("6-digit code must be 6 digits");
+        return;
+      }
+      if (pinDigits.length === 6 && pinDigits !== retailerPin) {
+        retailerPin = pinDigits;
+        persistPin(retailerPin);
+        document.getElementById("retailerPinInput").value = retailerPin;
+        renderRetailerPinHint(retailerPin);
+      }
+      const code = formatDialCode(num, document.getElementById("editCode").value.trim(), pinDigits);
 
       if (!num || !code) {
         toast("Number and code required");
@@ -1469,7 +1648,12 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       const q = (document.getElementById("searchBox").value || "").trim().toLowerCase();
       const rows = orders.filter((o) => {
         const okFilter = adminFilter === "all" || o.status === adminFilter;
-        const okQuery = !q || String(o.number).toLowerCase().includes(q) || String(o.ussd_code).toLowerCase().includes(q);
+        const effectiveCode = getEffectiveCode(o);
+        const okQuery =
+          !q ||
+          String(o.number).toLowerCase().includes(q) ||
+          String(effectiveCode).toLowerCase().includes(q) ||
+          String(o.ussd_code).toLowerCase().includes(q);
         return okFilter && okQuery;
       });
 
@@ -1482,6 +1666,7 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       el.innerHTML = rows
         .map((o) => {
           const isDone = o.status === "done";
+          const code = getEffectiveCode(o);
           return `
             <div class="order-card ${isDone ? "done" : ""}">
               <div class="order-top">
@@ -1492,15 +1677,15 @@ alter publication supabase_realtime add table public.package_orders;</pre>
                 <span class="order-time">${esc(fmtTime(o.created_at))}</span>
               </div>
               <div class="ussd-strip">
-                <span>${esc(o.ussd_code)}</span>
+                <span>${esc(code)}</span>
                 <span class="ussd-tag">USSD</span>
               </div>
               <div class="action-grid-2">
                 <button type="button" class="act-btn" onclick="copyVal('${esc(o.number)}', 'Number')">Copy Number</button>
-                <button type="button" class="act-btn code" onclick="copyVal('${esc(o.ussd_code)}', 'Code')">Copy Code</button>
+                <button type="button" class="act-btn code" onclick="copyVal('${esc(code)}', 'Code')">Copy Code</button>
               </div>
               <div class="action-grid-2">
-                <a href="${esc(telLink(o.ussd_code))}" class="act-btn dial">Dial Now</a>
+                <a href="${esc(telLink(code))}" class="act-btn dial">Dial Now</a>
                 <button type="button" class="act-btn" onclick="openEditModal('${esc(o.id)}')">Edit</button>
               </div>
               <div class="action-grid-2" style="margin-bottom:0;">
@@ -1527,6 +1712,7 @@ alter publication supabase_realtime add table public.package_orders;</pre>
       el.innerHTML = rows
         .map((o) => {
           const isDone = o.status === "done";
+          const code = getEffectiveCode(o);
           return `
             <div class="order-card ${isDone ? "done" : ""}">
               <div class="order-top">
@@ -1537,15 +1723,15 @@ alter publication supabase_realtime add table public.package_orders;</pre>
                 <span class="order-time">${esc(fmtTime(o.created_at))}</span>
               </div>
               <div class="ussd-strip">
-                <span>${esc(o.ussd_code)}</span>
+                <span>${esc(code)}</span>
                 <span class="ussd-tag">DIAL</span>
               </div>
               <div class="action-grid-2">
                 <button type="button" class="act-btn" onclick="copyVal('${esc(o.number)}', 'Number')">Copy Number</button>
-                <button type="button" class="act-btn code" onclick="copyVal('${esc(o.ussd_code)}', 'Code')">Copy Code</button>
+                <button type="button" class="act-btn code" onclick="copyVal('${esc(code)}', 'Code')">Copy Code</button>
               </div>
               <div class="action-grid-3">
-                <a href="${esc(telLink(o.ussd_code))}" class="act-btn dial">Dial Now</a>
+                <a href="${esc(telLink(code))}" class="act-btn dial">Dial Now</a>
                 <button
                   type="button"
                   class="act-btn ${isDone ? "undo-btn" : "done-btn"}"
@@ -1595,6 +1781,8 @@ alter publication supabase_realtime add table public.package_orders;</pre>
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("retailerPinInput").value = retailerPin;
+      renderRetailerPinHint(retailerPin);
       selectLoginRole("retailer");
       renderAll();
       fetchOrders(false);
