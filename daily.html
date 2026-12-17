@@ -236,10 +236,29 @@
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
     }
 
+    .card-hdr-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
     .card-title {
-      margin: 0 0 8px;
+      margin: 0;
       font-size: 13px;
       font-weight: 900;
+    }
+
+    .day-del-btn {
+      border: 1px solid #fca5a5;
+      background: #fef2f2;
+      color: var(--exp);
+      border-radius: 9px;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
     }
 
     .lbl {
@@ -300,6 +319,18 @@
       border-radius: 12px;
       padding: 11px;
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .danger-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 11px;
+      background: #b91c1c;
       color: #fff;
       font-size: 13px;
       font-weight: 800;
@@ -646,7 +677,10 @@
         </form>
 
         <div class="card">
-          <h2 class="card-title">Option Wise Drill-Down (Tap to Open)</h2>
+          <div class="card-hdr-row">
+            <h2 class="card-title">Option Wise Drill-Down</h2>
+            <button type="button" class="day-del-btn" onclick="openDeleteDayModal()">Delete Day All</button>
+          </div>
           <div id="drillDownList"></div>
         </div>
       </section>
@@ -681,7 +715,10 @@
         </div>
 
         <div class="card">
-          <h2 class="card-title">History Records (Tap to Expand)</h2>
+          <div class="card-hdr-row">
+            <h2 class="card-title">History Records</h2>
+            <button type="button" class="day-del-btn" onclick="openDeleteDayModal()">Delete Day All</button>
+          </div>
           <div id="historyList"></div>
         </div>
       </section>
@@ -692,7 +729,7 @@
   <div id="editModal" class="modal-bg">
     <div class="modal-box">
       <div class="modal-hdr">
-        <span>Edit Entry</span>
+        <span>Edit Entry & Note</span>
         <button type="button" class="hdr-btn" onclick="closeEdit()">Close</button>
       </div>
       <form style="padding:14px;" onsubmit="saveEdit(event)">
@@ -734,9 +771,34 @@
         </div>
 
         <label for="editNote" class="lbl">Kis Liye / Detail</label>
-        <input id="editNote" type="text" class="inp" />
+        <input id="editNote" type="text" class="inp" placeholder="Detail / kis liye..." />
+
+        <label for="editByNote" class="lbl">Kis Ne Edit Kiya & Wajah (Note)</label>
+        <input id="editByNote" type="text" class="inp" placeholder="e.g. Ali ne raqam/load update kiya..." required />
 
         <button type="submit" id="editSaveBtn" class="save-btn">Update Entry</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DELETE SINGLE OR DAY MODAL WITH WHO/NOTE -->
+  <div id="deleteModal" class="modal-bg">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <span id="delModalTitle">Delete Entry</span>
+        <button type="button" class="hdr-btn" onclick="closeDeleteModal()">Close</button>
+      </div>
+      <form style="padding:14px;" onsubmit="confirmDeleteAction(event)">
+        <input type="hidden" id="delMode" value="single" />
+        <input type="hidden" id="delTargetId" value="" />
+        <input type="hidden" id="delTargetDate" value="" />
+
+        <div id="delDesc" style="font-size:12px; margin-bottom:10px; color:var(--text); font-weight:700;"></div>
+
+        <label for="delByNote" class="lbl">Kis Ne Delete Kiya & Wajah (Note)</label>
+        <input id="delByNote" type="text" class="inp" placeholder="e.g. Ghalat entry thi, Ali ne delete kiya..." required />
+
+        <button type="submit" id="delConfirmBtn" class="danger-btn">Confirm Delete</button>
       </form>
     </div>
   </div>
@@ -953,13 +1015,18 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const item = entries.find((x) => String(x.id) === String(id));
       if (!item) return;
       document.getElementById("editId").value = item.id;
-      const combo = `${item.category}|${item.entry_type}`;
+      const inferredType =
+        item.category === "Admin Load Leya"
+          ? "admin_load"
+          : item.entry_type;
+      const combo = `${item.category}|${inferredType}`;
       const sel = document.getElementById("editOptionSelect");
       const hasOption = Array.from(sel.options).some((o) => o.value === combo);
       sel.value = hasOption ? combo : "Other Aamad|income";
       document.getElementById("editAmount").value = item.amount;
       document.getElementById("editDate").value = item.entry_date || todayISO();
       document.getElementById("editNote").value = item.note || "";
+      document.getElementById("editByNote").value = "";
       document.getElementById("editModal").classList.add("show");
     }
 
@@ -973,12 +1040,17 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       const [category, entry_type] = document.getElementById("editOptionSelect").value.split("|");
       const amount = parseFloat(document.getElementById("editAmount").value);
       const entry_date = document.getElementById("editDate").value || todayISO();
-      const note = document.getElementById("editNote").value.trim();
+      const baseNote = document.getElementById("editNote").value.trim();
+      const editBy = document.getElementById("editByNote").value.trim();
 
       if (!(amount > 0)) {
         showToast("Sahi raqam likhein");
         return;
       }
+
+      const finalNote = editBy
+        ? (baseNote ? `${baseNote} | Edit Note: ${editBy}` : `Edit Note: ${editBy}`)
+        : baseNote;
 
       const btn = document.getElementById("editSaveBtn");
       btn.disabled = true;
@@ -990,25 +1062,128 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
           entry_type: entry_type || "income",
           amount,
           entry_date,
-          note
+          note: finalNote
         };
 
         if (db) {
-          const { error } = await db.from(TABLE).update(updatedFields).eq("id", id);
+          const { data, error } = await db
+            .from(TABLE)
+            .update(updatedFields)
+            .eq("id", id)
+            .select();
+
           if (error) {
             setBanner(error.message);
             showToast("Update fail hua");
             return;
           }
+
+          if (Array.isArray(data) && data.length) {
+            entries = entries.map((x) => (String(x.id) === String(id) ? data[0] : x));
+          } else {
+            entries = entries.map((x) => (String(x.id) === String(id) ? { ...x, ...updatedFields } : x));
+          }
+        } else {
+          entries = entries.map((x) => (String(x.id) === String(id) ? { ...x, ...updatedFields } : x));
         }
 
-        entries = entries.map((x) => (String(x.id) === String(id) ? { ...x, ...updatedFields } : x));
         closeEdit();
         renderAll();
         showToast("Entry update ho gayi");
       } finally {
         btn.disabled = false;
         btn.textContent = "Update Entry";
+      }
+    }
+
+    function openSingleDeleteModal(id) {
+      const item = entries.find((x) => String(x.id) === String(id));
+      if (!item) return;
+      document.getElementById("delMode").value = "single";
+      document.getElementById("delTargetId").value = item.id;
+      document.getElementById("delTargetDate").value = item.entry_date || "";
+      document.getElementById("delModalTitle").textContent = "Delete Entry";
+      document.getElementById("delDesc").textContent =
+        `Entry delete karein: ${item.category} (${fmtRs(item.amount)})`;
+      document.getElementById("delByNote").value = "";
+      document.getElementById("deleteModal").classList.add("show");
+    }
+
+    function openDeleteDayModal() {
+      const targetDate =
+        currentMode === "history"
+          ? (document.getElementById("histDate").value || todayISO())
+          : (document.getElementById("dateInput").value || todayISO());
+
+      const dayCount = entries.filter((x) => x.entry_date === targetDate).length;
+      if (!dayCount) {
+        showToast(`${targetDate} ke liye koi entry nahi hai`);
+        return;
+      }
+
+      document.getElementById("delMode").value = "day";
+      document.getElementById("delTargetId").value = "";
+      document.getElementById("delTargetDate").value = targetDate;
+      document.getElementById("delModalTitle").textContent = "Delete Day All Entries";
+      document.getElementById("delDesc").textContent =
+        `Kya aap ${targetDate} ki sab (${dayCount}) entries delete karna chahte hain?`;
+      document.getElementById("delByNote").value = "";
+      document.getElementById("deleteModal").classList.add("show");
+    }
+
+    function closeDeleteModal() {
+      document.getElementById("deleteModal").classList.remove("show");
+    }
+
+    async function confirmDeleteAction(ev) {
+      ev.preventDefault();
+      const mode = document.getElementById("delMode").value;
+      const id = document.getElementById("delTargetId").value;
+      const targetDate = document.getElementById("delTargetDate").value;
+      const byNote = document.getElementById("delByNote").value.trim();
+
+      const btn = document.getElementById("delConfirmBtn");
+      btn.disabled = true;
+      btn.textContent = "Deleting...";
+
+      try {
+        if (mode === "day") {
+          const prev = [...entries];
+          entries = entries.filter((x) => x.entry_date !== targetDate);
+          renderAll();
+
+          if (db) {
+            const { error } = await db.from(TABLE).delete().eq("entry_date", targetDate);
+            if (error) {
+              entries = prev;
+              renderAll();
+              showToast("Day delete fail hua");
+              return;
+            }
+          }
+          closeDeleteModal();
+          showToast(`${targetDate} ki sab entries delete (${byNote})`);
+        } else {
+          const prev = [...entries];
+          entries = entries.filter((x) => String(x.id) !== String(id));
+          openHistoryIds.delete(String(id));
+          renderAll();
+
+          if (db) {
+            const { error } = await db.from(TABLE).delete().eq("id", id);
+            if (error) {
+              entries = prev;
+              renderAll();
+              showToast("Delete fail hua");
+              return;
+            }
+          }
+          closeDeleteModal();
+          showToast(`Entry delete ho gayi (${byNote})`);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Confirm Delete";
       }
     }
 
@@ -1089,23 +1264,6 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       }
     }
 
-    async function deleteEntry(id) {
-      const prev = [...entries];
-      entries = entries.filter((x) => String(x.id) !== String(id));
-      openHistoryIds.delete(String(id));
-      renderAll();
-
-      if (!db) return;
-      const { error } = await db.from(TABLE).delete().eq("id", id);
-      if (error) {
-        entries = prev;
-        renderAll();
-        showToast("Delete fail hua");
-      } else {
-        showToast("Entry delete ho gayi");
-      }
-    }
-
     function getActiveScopeEntries() {
       const today = todayISO();
       if (currentMode === "khata") {
@@ -1135,207 +1293,4 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
       let adminLoad = 0;
 
       for (const item of scoped) {
-        const amt = Number(item.amount || 0);
-        if (item.entry_type === "expense") {
-          exp += amt;
-        } else if (item.entry_type === "admin_paid") {
-          adminPaid += amt;
-        } else if (item.entry_type === "admin_load") {
-          adminLoad += amt;
-        } else {
-          inc += amt;
-        }
-      }
-
-      const baqiRaqam = inc - exp;
-      const abhiBacha = baqiRaqam - adminPaid;
-
-      document.getElementById("sumIncome").textContent = fmtRs(inc);
-      document.getElementById("sumExpense").textContent = fmtRs(exp);
-      document.getElementById("sumBalance").textContent = fmtRs(baqiRaqam);
-      document.getElementById("sumAdminPaid").textContent = fmtRs(adminPaid);
-      document.getElementById("sumLeftAfterAdmin").textContent = fmtRs(abhiBacha);
-      document.getElementById("sumAdminLoad").textContent = fmtRs(adminLoad);
-    }
-
-    function badgeForItem(item) {
-      if (item.entry_type === "expense") return `<span class="badge exp">Kharcha</span>`;
-      if (item.entry_type === "admin_paid") {
-        const isCash = String(item.category || "").toLowerCase().includes("cash");
-        return `<span class="badge settle">${isCash ? "Cash Diya" : "Bank Diya"}</span>`;
-      }
-      if (item.entry_type === "admin_load") return `<span class="badge load">Load Leya</span>`;
-      return `<span class="badge inc">Aamad</span>`;
-    }
-
-    function amtClassForType(type) {
-      if (type === "expense") return "exp";
-      if (type === "admin_paid") return "settle";
-      if (type === "admin_load") return "load";
-      return "inc";
-    }
-
-    function signForType(type) {
-      return type === "expense" ? "-" : "+";
-    }
-
-    function renderDrillDown() {
-      const today = todayISO();
-      const formDate = document.getElementById("dateInput").value || today;
-      const dayEntries = entries.filter((x) => x.entry_date === formDate);
-      const container = document.getElementById("drillDownList");
-
-      const grouped = {};
-      for (const item of dayEntries) {
-        const cat = item.category || "Other Aamad";
-        if (!grouped[cat]) {
-          grouped[cat] = { total: 0, type: item.entry_type, items: [] };
-        }
-        grouped[cat].total += Number(item.amount || 0);
-        grouped[cat].items.push(item);
-      }
-
-      const orderedKeys = [
-        ...OPTIONS_ORDER.filter((k) => grouped[k]),
-        ...Object.keys(grouped).filter((k) => !OPTIONS_ORDER.includes(k))
-      ];
-
-      if (!orderedKeys.length) {
-        container.innerHTML = `<div class="empty">${esc(formDate)} ke liye abhi koi entry nahi hai.</div>`;
-        return;
-      }
-
-      container.innerHTML = orderedKeys
-        .map((cat) => {
-          const g = grouped[cat];
-          const isOpen = openDrillKeys.has(cat);
-          const subHtml = g.items
-            .map(
-              (r) => `
-              <div class="dd-entry-line">
-                <div>
-                  <strong>${fmtRs(r.amount)}</strong>
-                  ${r.note ? `<div style="font-weight:700; margin-top:2px;">Kis Liye: ${esc(r.note)}</div>` : `<div style="color:var(--muted);">Kis liye note nahi likha</div>`}
-                  <div style="color:var(--muted); font-size:10px; margin-top:2px;">${esc(fmtTime(r.created_at))}</div>
-                </div>
-                <div class="act-group">
-                  <button type="button" class="edit-btn" onclick="openEdit('${esc(r.id)}')">Edit</button>
-                  <button type="button" class="del-btn" onclick="deleteEntry('${esc(r.id)}')">Del</button>
-                </div>
-              </div>`
-            )
-            .join("");
-
-          return `
-            <div class="dd-item ${isOpen ? "open" : ""}">
-              <button type="button" class="dd-trigger" onclick="toggleDrill('${esc(cat)}')">
-                <div class="dd-left">
-                  <span class="dd-arrow">▶</span>
-                  <span class="dd-name">${esc(cat)}</span>
-                  ${badgeForItem({ entry_type: g.type, category: cat })}
-                </div>
-                <span class="dd-amt ${amtClassForType(g.type)}">${signForType(g.type)}${fmtRs(g.total)}</span>
-              </button>
-              <div class="dd-panel">${subHtml}</div>
-            </div>
-          `;
-        })
-        .join("");
-    }
-
-    function renderHistory() {
-      const scoped = getActiveScopeEntries();
-      const container = document.getElementById("historyList");
-
-      if (!scoped.length) {
-        container.innerHTML = `<div class="empty">Is history filter mein koi record nahi hai.</div>`;
-        return;
-      }
-
-      container.innerHTML = scoped
-        .map((item) => {
-          const isOpen = openHistoryIds.has(String(item.id));
-          return `
-            <div class="dd-item ${isOpen ? "open" : ""}">
-              <button type="button" class="dd-trigger" onclick="toggleHistCard('${esc(item.id)}', event)">
-                <div class="dd-left">
-                  <span class="dd-arrow">▶</span>
-                  <span class="dd-name">${esc(item.category)}${item.note ? ` — ${esc(item.note)}` : ""}</span>
-                  ${badgeForItem(item)}
-                </div>
-                <span class="dd-amt ${amtClassForType(item.entry_type)}">${signForType(item.entry_type)}${fmtRs(item.amount)}</span>
-              </button>
-              <div class="dd-panel">
-                <div class="dd-entry-line">
-                  <div>
-                    <div><strong>Option:</strong> ${esc(item.category)}</div>
-                    <div><strong>Kis Liye / Detail:</strong> ${item.note ? esc(item.note) : "Koi detail nahi"}</div>
-                    <div><strong>Date:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
-                  </div>
-                  <div class="act-group">
-                    <button type="button" class="edit-btn" onclick="openEdit('${esc(item.id)}')">Edit</button>
-                    <button type="button" class="del-btn" onclick="deleteEntry('${esc(item.id)}')">Del</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-    }
-
-    function renderAll() {
-      applyAutoTodayDates();
-      const scoped = getActiveScopeEntries();
-      renderSummary(scoped);
-      renderDrillDown();
-      renderHistory();
-    }
-
-    function openSql() {
-      document.getElementById("sqlModal").classList.add("show");
-    }
-
-    function closeSql() {
-      document.getElementById("sqlModal").classList.remove("show");
-    }
-
-    function copySql() {
-      const txt = document.getElementById("sqlCode").textContent.trim();
-      const ta = document.createElement("textarea");
-      ta.value = txt;
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-        showToast("SQL copied");
-      } catch (_) {
-        showToast("Copy failed");
-      }
-      document.body.removeChild(ta);
-    }
-
-    function initApp() {
-      const t = todayISO();
-      document.getElementById("dateInput").value = t;
-      document.getElementById("histDate").value = t;
-      syncOptionType();
-      renderAll();
-      loadEntries(false);
-
-      if (db) {
-        db.channel("daily_khata_mobile_live")
-          .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => loadEntries(false))
-          .subscribe();
-      }
-      setInterval(() => loadEntries(false), 5000);
-    }
-
-    if (document.readyState === "loading") {
-      window.addEventListener("DOMContentLoaded", initApp);
-    } else {
-      initApp();
-    }
-  </script>
-</body>
-</html>
+        const amt = Number(item.amount || 0
