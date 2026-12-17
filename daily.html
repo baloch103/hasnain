@@ -133,6 +133,7 @@
       border: 1px solid var(--border);
       background: #f8fafc;
       text-align: center;
+      cursor: pointer;
     }
 
     .sum-box.exp { background: #fef2f2; border-color: #fecaca; }
@@ -295,13 +296,27 @@
     }
 
     .filter-bar {
-      display: flex;
-      gap: 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
       margin-bottom: 10px;
+      align-items: center;
     }
 
     .filter-bar .inp, .filter-bar .sel {
       margin-bottom: 0;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     .khata-item {
@@ -310,6 +325,12 @@
       border-radius: 15px;
       padding: 11px 12px;
       margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .khata-item.inc-card {
+      border-color: #bbf7d0;
+      background: #fafffc;
     }
 
     .khata-top {
@@ -353,8 +374,35 @@
 
     .khata-note {
       font-size: 12px;
-      color: var(--text);
+      color: var(--muted);
       margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .khata-details {
+      display: none;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 12px;
+      color: var(--text);
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .khata-item.open .khata-details {
+      display: block;
+    }
+
+    .detail-line {
+      margin-bottom: 4px;
+    }
+
+    .detail-line:last-child {
+      margin-bottom: 0;
     }
 
     .khata-foot {
@@ -373,7 +421,7 @@
       background: #fef2f2;
       color: var(--exp);
       border-radius: 8px;
-      padding: 3px 8px;
+      padding: 4px 8px;
       font-size: 10px;
       font-weight: 700;
       cursor: pointer;
@@ -472,15 +520,15 @@
     </header>
 
     <div class="summary-grid">
-      <div class="sum-box exp">
-        <div class="sum-lbl">Kharcha (Selected)</div>
+      <div class="sum-box exp" onclick="quickFilterType('expense')">
+        <div class="sum-lbl">Kharcha</div>
         <div id="sumExpense" class="sum-val">Rs 0</div>
       </div>
-      <div class="sum-box inc">
-        <div class="sum-lbl">Aamad (Selected)</div>
+      <div class="sum-box inc" onclick="quickFilterType('income')">
+        <div class="sum-lbl">Aamad (Tap)</div>
         <div id="sumIncome" class="sum-val">Rs 0</div>
       </div>
-      <div class="sum-box">
+      <div class="sum-box" onclick="quickFilterType('all')">
         <div class="sum-lbl">Net Balance</div>
         <div id="sumNet" class="sum-val">Rs 0</div>
       </div>
@@ -507,7 +555,7 @@
             <input id="amountInput" type="number" step="0.01" min="0.01" class="inp" placeholder="e.g. 500" required />
           </div>
           <div>
-            <label for="dateInput" class="lbl">Date</label>
+            <label for="dateInput" class="lbl">Date (Auto Aaj)</label>
             <input id="dateInput" type="date" class="inp" required />
           </div>
         </div>
@@ -518,7 +566,7 @@
           type="text"
           list="commonCategories"
           class="inp"
-          placeholder="e.g. Shop Kharcha, Petrol, Khana, Bill..."
+          placeholder="e.g. Shop Kharcha, Petrol, Khana, Aamad..."
           required
         />
         <datalist id="commonCategories">
@@ -527,11 +575,11 @@
           <option value="Khana / Chai"></option>
           <option value="Mobile / Load"></option>
           <option value="Electricity / Bill"></option>
-          <option value="Daily Sale / Income"></option>
+          <option value="Aamad / Sale"></option>
         </datalist>
 
         <label for="noteInput" class="lbl">Detail / Note (Optional)</label>
-        <input id="noteInput" type="text" class="inp" placeholder="Kahan ya kis liye amount gaya..." />
+        <input id="noteInput" type="text" class="inp" placeholder="Kahan se aaya ya kis liye amount gaya..." />
 
         <button type="submit" id="saveBtn" class="save-btn">Save to Khata</button>
       </form>
@@ -542,14 +590,15 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">Khata Entries</h2>
+        <h2 class="card-title">Khata Entries (Tap to Open Detail)</h2>
         <div class="filter-bar">
           <input id="filterDate" type="date" class="inp" onchange="renderAll()" />
           <select id="filterType" class="sel" onchange="renderAll()">
             <option value="all">All</option>
-            <option value="expense">Kharcha Only</option>
             <option value="income">Aamad Only</option>
+            <option value="expense">Kharcha Only</option>
           </select>
+          <button type="button" class="mini-btn" onclick="showAllDates()">All Dates</button>
         </div>
         <input id="searchText" type="text" class="inp" oninput="renderAll()" placeholder="Search cheez ya note..." />
         <div id="entriesList"></div>
@@ -597,4 +646,322 @@ alter publication supabase_realtime add table public.daily_khata;</pre>
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydWR4aXpoc2dmcG1sZmlncWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMjM3NzgsImV4cCI6MjExMjc5OTc3OH0.J3ZWkLZjbGy7OAaSgOfua59lxcphDPKqanj0ivuWHEc";
     const TABLE = "daily_khata";
 
-    const
+    const db = window.supabase && typeof window.supabase.createClient === "function"
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    let entries = [];
+    let currentType = "expense";
+    const expandedIds = new Set();
+    let toastTimer = null;
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function fmtRs(num) {
+      const n = Number(num || 0);
+      return "Rs " + n.toLocaleString("en-PK", { maximumFractionDigits: 0 });
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function setBanner(msg) {
+      const b = document.getElementById("errBanner");
+      b.innerHTML = `<strong>Database Notice:</strong> ${esc(msg)} <button type="button" class="del-btn" style="margin-left:6px;" onclick="openSql()">SQL</button>`;
+      b.classList.add("show");
+      document.getElementById("statusDot").classList.add("err");
+      document.getElementById("statusText").textContent = "Setup needed";
+    }
+
+    function clearBanner() {
+      document.getElementById("errBanner").classList.remove("show");
+      document.getElementById("statusDot").classList.remove("err");
+      document.getElementById("statusText").textContent = "Live connected";
+    }
+
+    function setType(type) {
+      currentType = type === "income" ? "income" : "expense";
+      document.getElementById("btnExp").className = currentType === "expense" ? "type-btn active-exp" : "type-btn";
+      document.getElementById("btnInc").className = currentType === "income" ? "type-btn active-inc" : "type-btn";
+    }
+
+    function toggleDetails(id, ev) {
+      if (ev && ev.target && ev.target.closest("button")) return;
+      const key = String(id);
+      if (expandedIds.has(key)) {
+        expandedIds.delete(key);
+      } else {
+        expandedIds.add(key);
+      }
+      renderAll();
+    }
+
+    function quickFilterType(type) {
+      document.getElementById("filterType").value = type;
+      renderAll();
+      if (type === "income") {
+        showToast("Aamad (Income) entries dikhaye ja rahe hain");
+      }
+    }
+
+    function showAllDates() {
+      const dateFilter = document.getElementById("filterDate");
+      if (dateFilter.value) {
+        dateFilter.value = "";
+        showToast("Sab dates ki entries dikhai ja rahi hain");
+      } else {
+        dateFilter.value = todayISO();
+        showToast("Aaj ki date set ho gayi");
+      }
+      renderAll();
+    }
+
+    async function loadEntries(showMsg = false) {
+      if (!db) {
+        setBanner("Supabase client load nahi hua.");
+        return;
+      }
+      const { data, error } = await db
+        .from(TABLE)
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setBanner(error.message || "daily_khata table check karein.");
+        return;
+      }
+      clearBanner();
+      entries = data || [];
+      renderAll();
+      if (showMsg) showToast("Synced");
+    }
+
+    async function addEntry(ev) {
+      ev.preventDefault();
+      if (!db) {
+        setBanner("Supabase client ready nahi hai.");
+        return;
+      }
+
+      const amount = parseFloat(document.getElementById("amountInput").value);
+      const category = document.getElementById("categoryInput").value.trim();
+      const note = document.getElementById("noteInput").value.trim();
+      const entryDate = document.getElementById("dateInput").value || todayISO();
+
+      if (!(amount > 0) || !category) {
+        showToast("Amount aur cheez ka naam likhein");
+        return;
+      }
+
+      const btn = document.getElementById("saveBtn");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      try {
+        const { data, error } = await db
+          .from(TABLE)
+          .insert([{
+            entry_type: currentType,
+            category,
+            amount,
+            note,
+            entry_date: entryDate
+          }])
+          .select();
+
+        if (error) {
+          setBanner(error.message);
+          showToast("Save error");
+          return;
+        }
+
+        clearBanner();
+        if (Array.isArray(data) && data.length) {
+          entries = [...data, ...entries];
+        } else {
+          await loadEntries(false);
+        }
+
+        document.getElementById("amountInput").value = "";
+        document.getElementById("noteInput").value = "";
+        document.getElementById("dateInput").value = todayISO();
+        document.getElementById("filterDate").value = entryDate;
+        renderAll();
+        showToast("Khata entry save ho gayi");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save to Khata";
+      }
+    }
+
+    async function deleteEntry(id) {
+      const prev = [...entries];
+      entries = entries.filter((x) => String(x.id) !== String(id));
+      expandedIds.delete(String(id));
+      renderAll();
+
+      if (!db) return;
+      const { error } = await db.from(TABLE).delete().eq("id", id);
+      if (error) {
+        entries = prev;
+        renderAll();
+        showToast("Delete fail hua");
+      } else {
+        showToast("Entry delete ho gayi");
+      }
+    }
+
+    function getFilteredEntries() {
+      const selectedDate = document.getElementById("filterDate").value;
+      const selectedType = document.getElementById("filterType").value;
+      const q = (document.getElementById("searchText").value || "").trim().toLowerCase();
+
+      return entries.filter((item) => {
+        const matchDate = !selectedDate || item.entry_date === selectedDate;
+        const matchType = selectedType === "all" || item.entry_type === selectedType;
+        const matchText =
+          !q ||
+          String(item.category || "").toLowerCase().includes(q) ||
+          String(item.note || "").toLowerCase().includes(q);
+        return matchDate && matchType && matchText;
+      });
+    }
+
+    function renderAll() {
+      const filtered = getFilteredEntries();
+
+      let expTotal = 0;
+      let incTotal = 0;
+      const byCategory = {};
+
+      for (const item of filtered) {
+        const amt = Number(item.amount || 0);
+        if (item.entry_type === "income") {
+          incTotal += amt;
+        } else {
+          expTotal += amt;
+          const cat = item.category || "Other";
+          byCategory[cat] = (byCategory[cat] || 0) + amt;
+        }
+      }
+
+      document.getElementById("sumExpense").textContent = fmtRs(expTotal);
+      document.getElementById("sumIncome").textContent = fmtRs(incTotal);
+      document.getElementById("sumNet").textContent = fmtRs(incTotal - expTotal);
+
+      const catEntries = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+      const catEl = document.getElementById("categoryBreakdown");
+      if (!catEntries.length) {
+        catEl.innerHTML = `<div class="empty">Is filter mein koi kharcha nahi hai.</div>`;
+      } else {
+        catEl.innerHTML = catEntries
+          .map(
+            ([cat, amt]) =>
+              `<div class="cat-row"><span class="cat-name">${esc(cat)}</span><span class="cat-amt">${fmtRs(amt)}</span></div>`
+          )
+          .join("");
+      }
+
+      const listEl = document.getElementById("entriesList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">Koi entry nahi mili. Upar form se add karein ya "All Dates" dabayein.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((item) => {
+          const isInc = item.entry_type === "income";
+          const isOpen = expandedIds.has(String(item.id));
+          return `
+            <div class="khata-item ${isInc ? "inc-card" : ""} ${isOpen ? "open" : ""}" onclick="toggleDetails('${esc(item.id)}', event)">
+              <div class="khata-top">
+                <div>
+                  <span class="khata-cat">${esc(item.category)}</span>
+                  <span class="badge ${isInc ? "inc" : "exp"}">${isInc ? "Aamad" : "Kharcha"}</span>
+                </div>
+                <span class="khata-amt ${isInc ? "inc" : "exp"}">${isInc ? "+" : "-"}${fmtRs(item.amount)}</span>
+              </div>
+              <div class="khata-note">${item.note ? esc(item.note) : "Detail dekhne ke liye tap karein"}</div>
+              <div class="khata-details">
+                <div class="detail-line"><strong>Qisam:</strong> ${isInc ? "Aamad (Income)" : "Kharcha (Expense)"}</div>
+                <div class="detail-line"><strong>Cheez / Category:</strong> ${esc(item.category)}</div>
+                <div class="detail-line"><strong>Amount:</strong> ${fmtRs(item.amount)}</div>
+                <div class="detail-line"><strong>Date & Time:</strong> ${esc(item.entry_date || "")} ${esc(fmtTime(item.created_at))}</div>
+                <div class="detail-line"><strong>Mukammal Detail / Note:</strong> ${item.note ? esc(item.note) : "Koi note darj nahi"}</div>
+              </div>
+              <div class="khata-foot">
+                <span>${esc(item.entry_date || "")} · ${isOpen ? "Hide Detail" : "Open Detail"}</span>
+                <button type="button" class="del-btn" onclick="deleteEntry('${esc(item.id)}')">Delete</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function openSql() {
+      document.getElementById("sqlModal").classList.add("show");
+    }
+
+    function closeSql() {
+      document.getElementById("sqlModal").classList.remove("show");
+    }
+
+    function copySql() {
+      const txt = document.getElementById("sqlCode").textContent.trim();
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("SQL copied");
+      } catch (_) {
+        showToast("Copy failed");
+      }
+      document.body.removeChild(ta);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const today = todayISO();
+      document.getElementById("dateInput").value = today;
+      document.getElementById("filterDate").value = today;
+      renderAll();
+      loadEntries(false);
+
+      if (db) {
+        db.channel("daily_khata_live")
+          .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => loadEntries(false))
+          .subscribe();
+      }
+      setInterval(() => loadEntries(false), 5000);
+    });
+  </script>
+</body>
+</html>
