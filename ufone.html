@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DHK0004 Franchise Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-orange-600 text-white font-black flex items-center justify-center shrink-0">D4</div>
+      <div class="min-w-0">
+        <div class="text-sm font-black tracking-tight text-slate-900 truncate">DHK0004</div>
+        <div class="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
+          <span id="syncStatus" class="text-emerald-600">Online • Queue: 0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <input id="monthPicker" type="month" onchange="changeMonth(this.value)" class="hidden sm:block text-[11px] font-bold px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50" />
+      <button onclick="openDbModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Sync</button>
+      <button id="authBtn" onclick="openAuthModal()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold">Login</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="appView" class="flex-1 w-full max-w-3xl mx-auto p-3 pb-24 space-y-3"></main>
+
+  <!-- Bottom Navigation -->
+  <nav id="bottomNav" class="hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5 shadow-lg">
+    <div id="bottomNavInner" class="max-w-3xl mx-auto grid grid-flow-col auto-cols-fr gap-1"></div>
+  </nav>
+
+  <!-- Modal -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-sm font-black text-slate-900">Modal</h3>
+        <button onclick="closeModal()" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs">✕</button>
+      </div>
+      <div id="modalBody" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed top-16 right-3 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'dhk0004_franchise_state_v3';
+    const ADMIN_PIN = '1234';
+    const SUPABASE_URL = 'https://egzvuuxxkhdukcxjapjv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnenZ1dXh4a2hkdWtjeGphcGp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Nzg0NzcsImV4cCI6MjExMjU1NDQ3N30.ntDpPwzDfJebTdYXbYYSxdtW3eON7GXs3ffF6Pkufqc';
+
+    let isRendering = false;
+    let pendingRender = false;
+    let state = loadState();
+
+    function uid() {
+      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function getCurrentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function fmtDateTime(iso) {
+      if (!iso) return 'Never';
+      try { return new Date(iso).toLocaleString(); } catch { return iso; }
+    }
+
+    function fmtMoney(n) {
+      const num = Number(n || 0);
+      return 'Rs ' + num.toLocaleString();
+    }
+
+    function copyText(txt, label = 'Copied') {
+      if (!txt) return showToast('Nothing to copy', 'error');
+      navigator.clipboard?.writeText(String(txt)).then(() => {
+        showToast(`${label}: ${txt}`, 'success');
+      }).catch(() => {
+        showToast(String(txt), 'info');
+      });
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `px-3 py-2 rounded-xl shadow-lg text-xs font-bold ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.remove(); }, 2600);
+    }
+
+    function openModal(title, html) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    function defaultState() {
+      return {
+        monthKey: getCurrentMonthKey(),
+        activeTab: 'home',
+        auth: { role: 'GUEST', userId: null, loggedIn: false },
+        dsos: [],
+        dso_stock: [],
+        csrs: [],
+        csr_stock: [],
+        stall_boys: [],
+        stall_stock: [],
+        stall_promos: {
+          admin_notice: 'Daily cash return before 8 PM. Keep SIM & MNP serials accurate.',
+          activity_day_promo: 'Activity Day: Extra Rs 20 bonus on 10+ SIM activations today.',
+          mnp_promo: 'MNP Promo: Extra Rs 50 bonus per completed MNP port-in.'
+        },
+        sales_history: [],
+        sync_queue: [],
+        last_cloud_sync: null
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        const base = defaultState();
+        const mergedAuth = { ...base.auth, ...(parsed.auth || {}) };
+        if (!mergedAuth.loggedIn) {
+          mergedAuth.role = 'GUEST';
+          mergedAuth.userId = null;
+          mergedAuth.loggedIn = false;
+        }
+        return {
+          ...base,
+          ...parsed,
+          auth: mergedAuth,
+          monthKey: parsed.monthKey || getCurrentMonthKey()
+        };
+      } catch (err) {
+        console.error('loadState error:', err);
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('saveState error:', err);
+      }
+    }
+
+    function changeMonth(val) {
+      if (!val) return;
+      state.monthKey = val;
+      saveState();
+      render();
+    }
+
+    function requireAdmin() {
+      if (state.auth?.role === 'ADMIN' && state.auth?.loggedIn) return true;
+      showToast('Admin access required', 'error');
+      return false;
+    }
+
+    // ---------- SUPABASE OFFLINE-FIRST SYNC ----------
+    function enqueueSync(table, record) {
+      state.sync_queue = state.sync_queue || [];
+      state.sync_queue.push({ id: uid(), table, record, at: new Date().toISOString() });
+      saveState();
+      updateSyncBadge();
+      if (navigator.onLine) {
+        clearTimeout(window.__dhkSyncDebounce);
+        window.__dhkSyncDebounce = setTimeout(() => { syncNow(true); }, 600);
+      }
+    }
+
+    function updateSyncBadge() {
+      const el = document.getElementById('syncStatus');
+      const q = state.sync_queue?.length || 0;
+      const online = navigator.onLine ? 'Online' : 'Offline';
+      if (el) {
+        el.textContent = `${online} • Queue: ${q}`;
+        el.className = navigator.onLine ? 'text-emerald-600' : 'text-amber-600';
+      }
+    }
+
+    async function sbRequest(path, method = 'GET', body = null) {
+      const headers = {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json'
+      };
+      if (method !== 'GET') {
+        headers['Prefer'] = 'resolution=merge-duplicates,return=minimal';
+      }
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(`Supabase ${method} ${path} failed (${res.status}): ${txt}`);
+      }
+      if (method === 'GET') return res.json();
+      return null;
+    }
+
+    async function pullFromSupabase() {
+      if (!navigator.onLine) return false;
+      const tables = [
+        ['dsos', 'dsos'],
+        ['dso_stock', 'dso_stock'],
+        ['csrs', 'csrs'],
+        ['csr_stock', 'csr_stock'],
+        ['stall_boys', 'stall_boys'],
+        ['stall_stock', 'stall_stock'],
+        ['sales_history', 'sales_history']
+      ];
+      let pulledAny = false;
+      for (const [table, key] of tables) {
+        try {
+          const rows = await sbRequest(`${table}?select=*`, 'GET');
+          if (Array.isArray(rows) && rows.length > 0) {
+            state[key] = rows;
+            pulledAny = true;
+          }
+        } catch (err) {
+          console.warn(`Pull skipped for ${table}:`, err.message);
+        }
+      }
+      try {
+        const promos = await sbRequest(`stall_promos?select=*&limit=1`, 'GET');
+        if (Array.isArray(promos) && promos[0]) {
+          state.stall_promos = {
+            admin_notice: promos[0].admin_notice ?? state.stall_promos.admin_notice,
+            activity_day_promo: promos[0].activity_day_promo ?? state.stall_promos.activity_day_promo,
+            mnp_promo: promos[0].mnp_promo ?? state.stall_promos.mnp_promo
+          };
+          pulledAny = true;
+        }
+      } catch (err) {
+        console.warn('Pull skipped for stall_promos:', err.message);
+      }
+      if (pulledAny) {
+        state.last_cloud_sync = new Date().toISOString();
+        saveState();
+      }
+      return pulledAny;
+    }
+
+    async function syncNow(silent = false) {
+      const queue = state.sync_queue || [];
+      if (!navigator.onLine) {
+        if (!silent) showToast('Offline — changes stay queued locally', 'info');
+        updateSyncBadge();
+        return;
+      }
+      if (!queue.length) {
+        await pullFromSupabase();
+        if (!silent) showToast('Synced & up to date', 'success');
+        render();
+        return;
+      }
+      const remaining = [];
+      let synced = 0;
+      for (const item of queue) {
+        try {
+          await sbRequest(item.table, 'POST', item.record);
+          synced++;
+        } catch (err) {
+          console.warn('Sync retry queued:', item.table, err.message);
+          remaining.push(item);
+        }
+      }
+      state.sync_queue = remaining;
+      if (synced > 0) state.last_cloud_sync = new Date().toISOString();
+      saveState();
+      render();
+      if (!silent) {
+        showToast(remaining.length ? `Synced ${synced}, ${remaining.length} retrying` : `Synced ${synced} records live`, remaining.length ? 'info' : 'success');
+      }
+    }
+
+    function openDbModal() {
+      openModal('Supabase Live Sync & Queue', `
+        <div class="space-y-2.5 text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50 border break-all"><b>URL:</b> ${SUPABASE_URL}</div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border"><b>Status:</b> ${navigator.onLine ? 'Online' : 'Offline (Queued)'} • <b>Pending Queue:</b> ${(state.sync_queue || []).length}</div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border"><b>Last Cloud Sync:</b> ${fmtDateTime(state.last_cloud_sync)}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="syncNow()" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Push Queue Now</button>
+            <button onclick="pullFromSupabase().then(ok => { showToast(ok ? 'Pulled from Supabase' : 'No cloud rows / offline', ok ? 'success' : 'info'); render(); })" class="py-2.5 rounded-xl bg-slate-900 text-white font-bold">Pull Cloud Data</button>
+          </div>
+        </div>
+      `);
+    }
+
+    // ---------- AUTH / STRICT LOGIN GATE ----------
+    function openAuthModal() {
+      const role = state.auth?.role || 'GUEST';
+      const currentUser = role === 'DSO'
+        ? (state.dsos || []).find(u => u.id === state.auth.userId)
+        : role === 'CSR'
+          ? (state.csrs || []).find(u => u.id === state.auth.userId)
+          : role === 'STALL'
+            ? (state.stall_boys || []).find(u => u.id === state.auth.userId)
+            : null;
+
+      openModal('Login / Account Access', `
+        <div class="space-y-3 text-xs">
+          ${role !== 'GUEST' ? `
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-emerald-900">Signed in: ${role === 'ADMIN' ? 'Admin' : (currentUser?.name || role)}</div>
+                <div class="text-[10px] text-emerald-700">Session active</div>
+              </div>
+              <button onclick="logoutSession()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Logout</button>
+            </div>
+          ` : ''}
+
+          <div class="p-3 rounded-xl bg-slate-50 border space-y-2">
+            <div class="font-extrabold text-slate-900">Admin Login</div>
+            <input id="adminPinInput" type="password" placeholder="Admin PIN (default: 1234)" class="w-full px-3 py-2 rounded-lg border bg-white" />
+            <button onclick="loginAdminPin()" class="w-full py-2 rounded-xl bg-orange-600 text-white font-bold">Login as Admin</button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border space-y-2">
+            <div class="font-extrabold text-slate-900">DSO / CSR / Stall Boy Login</div>
+            <div class="text-[10px] text-slate-500">Enter Name or Phone created by Admin + Password (default: 12345). No accounts are listed before login.</div>
+            <select id="staffRoleSelect" class="w-full px-3 py-2 rounded-lg border bg-white font-bold">
+              <option value="CSR">CSR</option>
+              <option value="DSO">DSO</option>
+              <option value="STALL">Stall Boy</option>
+            </select>
+            <input id="staffIdInput" placeholder="Account Name or Phone" class="w-full px-3 py-2 rounded-lg border bg-white" />
+            <input id="staffPassInput" type="password" placeholder="Password" class="w-full px-3 py-2 rounded-lg border bg-white" />
+            <button onclick="loginStaffAccount()" class="w-full py-2 rounded-xl bg-slate-900 text-white font-bold">Login Account</button>
+          </div>
+
+          ${role !== 'GUEST' && role !== 'ADMIN' ? `
+            <div class="p-3 rounded-xl bg-slate-50 border space-y-2">
+              <div class="font-extrabold text-slate-900">Change My Password</div>
+              <input id="newMyPass" type="password" placeholder="New Password" class="w-full px-3 py-2 rounded-lg border bg-white" />
+              <button onclick="changeMyPassword()" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold">Update Password</button>
+            </div>
+          ` : ''}
+        </div>
+      `);
+    }
+
+    function loginAdminPin() {
+      const pin = document.getElementById('adminPinInput')?.value?.trim() || '';
+      if (pin !== ADMIN_PIN) return showToast('Invalid Admin PIN (default 1234)', 'error');
+      state.auth = { role: 'ADMIN', userId: null, loggedIn: true };
+      state.activeTab = 'home';
+      saveState();
+      closeModal();
+      render();
+      showToast('Logged in as Admin', 'success');
+    }
+
+    function loginStaffAccount() {
+      const role = document.getElementById('staffRoleSelect')?.value || 'CSR';
+      const idOrPhone = (document.getElementById('staffIdInput')?.value || '').trim().toLowerCase();
+      const pass = document.getElementById('staffPassInput')?.value || '';
+      if (!idOrPhone || !pass) return showToast('Enter Name/Phone and Password', 'error');
+
+      const list = role === 'DSO' ? (state.dsos || []) : role === 'CSR' ? (state.csrs || []) : (state.stall_boys || []);
+      const acct = list.find(u =>
+        String(u.name || '').toLowerCase() === idOrPhone ||
+        String(u.phone || '').toLowerCase() === idOrPhone
+      );
+      if (!acct) return showToast('Account not found. Ask Admin to create it.', 'error');
+      if ((acct.password || '12345') !== pass) return showToast('Wrong password', 'error');
+
+      state.auth = { role, userId: acct.id, loggedIn: true };
+      state.activeTab = role === 'CSR' ? 'csr' : role === 'STALL' ? 'stall' : 'dsos';
+      saveState();
+      closeModal();
+      render();
+      showToast(`Welcome ${acct.name}`, 'success');
+    }
+
+    function logoutSession() {
+      state.auth = { role: 'GUEST', userId: null, loggedIn: false };
+      state.activeTab = 'home';
+      saveState();
+      closeModal();
+      render();
+      showToast('Logged out', 'info');
+    }
+
+    function changeMyPassword() {
+      const nextPass = document.getElementById('newMyPass')?.value?.trim() || '';
+      if (nextPass.length < 4) return showToast('Password must be at least 4 chars', 'error');
+      const role = state.auth?.role;
+      const list = role === 'DSO' ? state.dsos : role === 'CSR' ? state.csrs : state.stall_boys;
+      const acct = (list || []).find(u => u.id === state.auth.userId);
+      if (!acct) return;
+      acct.password = nextPass;
+      saveState();
+      enqueueSync(role === 'DSO' ? 'dsos' : role === 'CSR' ? 'csrs' : 'stall_boys', acct);
+      closeModal();
+      showToast('Password updated', 'success');
+    }
+
+    // ---------- ACCOUNT CREATION (ADMIN) ----------
+    function openCreateAccountModal(type) {
+      if (!requireAdmin()) return;
+      const label = type === 'DSO' ? 'DSO' : type === 'CSR' ? 'CSR' : 'Stall Boy';
+      openModal(`Create ${label} Account`, `
+        <div class="space-y-2.5">
+          <input id="newAccName" placeholder="${label} Name" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="newAccPhone" placeholder="Phone Number" class="w-full px-3 py-2 rounded-lg border" />
+          <input id="newAccPass" value="12345" placeholder="Password" class="w-full px-3 py-2 rounded-lg border" />
+          ${type === 'STALL' ? `
+            <input id="newAccTarget" type="number" value="50" placeholder="Monthly Target (SIM + MNP)" class="w-full px-3 py-2 rounded-lg border" />
+          ` : ''}
+          <button onclick="createAccount('${type}')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold">Save ${label}</button>
+        </div>
+      `);
+    }
+
+    function createAccount(type) {
+      if (!requireAdmin()) return;
+      const name = document.getElementById('newAccName')?.value?.trim() || '';
+      const phone = document.getElementById('newAccPhone')?.value?.trim() || '';
+      const password = document.getElementById('newAccPass')?.value?.trim() || '12345';
+      if (!name) return showToast('Name is required', 'error');
+
+      const record = {
+        id: uid(),
+        name,
+        phone,
+        password,
+        created_at: new Date().toISOString()
+      };
+
+      if (type === 'DSO') {
+        state.dsos.push(record);
+        enqueueSync('dsos', record);
+      } else if (type === 'CSR') {
+        state.csrs.push(record);
+        enqueueSync('csrs', record);
+      } else {
+        record.monthly_target = Number(document.getElementById('newAccTarget')?.value || 50);
+        record.slabs = [
+          { from: 1, to: 15, rate: 50 },
+          { from: 16, to: 30, rate: 100 },
+          { from: 31, to: 50, rate: 150 }
+        ];
+        state.stall_boys.push(record);
+        enqueueSync('stall_boys', record);
+      }
+      saveState();
+      closeModal();
+      render();
+      showToast(`${type} account created`, 'success');
+    }
+
+    // ---------- STOCK ADD (SIM / HLR / eSIM ONE-BY-ONE) ----------
+    function openAddStockMenu(ownerType, ownerId, ownerName) {
+      if (!requireAdmin()) return;
+      openModal(`Provide Stock to ${ownerName}`, `
+        <div class="grid grid-cols-1 gap-2">
+          <button onclick="openAddStockForm('${ownerType}','${ownerId}','${ownerName}','NORMAL_SIM')" class="py-3 rounded-xl bg-slate-900 text-white font-bold">+ Normal SIM (Number + Serial)</button>
+          <button onclick="openAddStockForm('${ownerType}','${ownerId}','${ownerName}','0333_SIM')" class="py-3 rounded-xl bg-orange-600 text-white font-bold">+ 0333 SIM (Number + Serial)</button>
+          <button onclick="openAddStockForm('${ownerType}','${ownerId}','${ownerName}','HLR')" class="py-3 rounded-xl bg-indigo-600 text-white font-bold">+ HLR (Number + Serial)</button>
+          <button onclick="openAddStockForm('${ownerType}','${ownerId}','${ownerName}','ESIM')" class="py-3 rounded-xl bg-emerald-600 text-white font-bold">+ eSIM (Number + Serial)</button>
+        </div>
+      `);
+    }
+
+    function openAddStockForm(ownerType, ownerId, ownerName, category) {
+      window.__stockRows = [{ number: '', serial: '' }];
+      renderStockFormModal(ownerType, ownerId, ownerName, category);
+    }
+
+    function renderStockFormModal(ownerType, ownerId, ownerName, category) {
+      const rowsHtml = window.__stockRows.map((r, i) => `
+        <div class="grid grid-cols-11 gap-1.5 items-center">
+          <input value="${r.number}" oninput="window.__stockRows[${i}].number=this.value" placeholder="Number" class="col-span-5 px-2.5 py-2 rounded-lg border text-xs" />
+          <input value="${r.serial}" oninput="window.__stockRows[${i}].serial=this.value" placeholder="Serial" class="col-span-5 px-2.5 py-2 rounded-lg border text-xs" />
+          <button onclick="window.__stockRows.splice(${i},1); renderStockFormModal('${ownerType}','${ownerId}','${ownerName}','${category}')" class="col-span-1 py-2 rounded-lg bg-rose-50 text-rose-600 font-bold">✕</button>
+        </div>
+      `).join('');
+
+      openModal(`Add ${category} → ${ownerName}`, `
+        <div class="space-y-2.5">
+          <div class="space-y-1.5">${rowsHtml}</div>
+          <button onclick="window.__stockRows.push({number:'',serial:''}); renderStockFormModal('${ownerType}','${ownerId}','${ownerName}','${category}')" class="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">+ Add Another Row</button>
+          <button onclick="saveStockRows('${ownerType}','${ownerId}','${ownerName}','${category}')" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Save Stock</button>
+        </div>
+      `);
+    }
+
+    function saveStockRows(ownerType, ownerId, ownerName, category) {
+      const valid = (window.__stockRows || []).filter(r => r.number.trim() || r.serial.trim());
+      if (!valid.length) return showToast('Enter at least one Number or Serial', 'error');
+
+      const table = ownerType === 'DSO' ? 'dso_stock' : ownerType === 'CSR' ? 'csr_stock' : 'stall_stock';
+      valid.forEach(r => {
+        const item = {
+          id: uid(),
+          owner_id: ownerId,
+          owner_name: ownerName,
+          category,
+          number: r.number.trim(),
+          serial: r.serial.trim(),
+          status: 'AVAILABLE',
+          month_key: state.monthKey,
+          created_at: new Date().toISOString()
+        };
+        state[table].push(item);
+        enqueueSync(table, item);
+      });
+      saveState();
+      closeModal();
+      render();
+      showToast(`Added ${valid.length} ${category} items`, 'success');
+    }
+
+    function markItemSold(table, itemId) {
+      const item = (state[table] || []).find(x => x.id === itemId);
+      if (!item || item.status === 'SOLD') return;
+      item.status = 'SOLD';
+      item.sold_at = new Date().toISOString();
+      const sale = {
+        id: uid(),
+        source_table: table,
+        owner_id: item.owner_id,
+        owner_name: item.owner_name,
+        category: item.category,
+        number: item.number,
+        serial: item.serial,
+        month_key: state.monthKey,
+        sold_at: item.sold_at
+      };
+      state.sales_history.unshift(sale);
+      enqueueSync(table, item);
+      enqueueSync('sales_history', sale);
+      saveState();
+      render();
+      showToast('Marked as SOLD', 'success');
+    }
+
+    function unsoldHistoryItem(saleId) {
+      const idx = (state.sales_history || []).findIndex(s => s.id === saleId);
+      if (idx === -1) return;
+      const sale = state.sales_history[idx];
+      const stockList = state[sale.source_table] || [];
+      const stockItem = stockList.find(x => x.number === sale.number && x.serial === sale.serial && x.owner_id === sale.owner_id);
+      if (stockItem) {
+        stockItem.status = 'AVAILABLE';
+        stockItem.sold_at = null;
+        enqueueSync(sale.source_table, stockItem);
+      }
+      state.sales_history.splice(idx, 1);
+      saveState();
+      render();
+      showToast('Returned to available stock', 'info');
+    }
+
+    function calcStallCommission(count, slabs) {
+      const list = slabs || [
+        { from: 1, to: 15, rate: 50 },
+        { from: 16, to: 30, rate: 100 },
+        { from: 31, to: 50, rate: 150 }
+      ];
+      let total = 0;
+      for (let i = 1; i <= count; i++) {
+        const s = list.find(x => i >= x.from && i <= x.to) || list[list.length - 1];
+        total += Number(s?.rate || 0);
+      }
+      return total;
+    }
+
+    // ---------- VIEWS ----------
+    function renderHomeView() {
+      const totalDso = state.dsos.length;
+      const totalCsr = state.csrs.length;
+      const totalStall = state.stall_boys.length;
+      const monthSales = (state.sales_history || []).filter(s => s.month_key === state.monthKey).length;
+
+      return `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="p-3 rounded-2xl bg-white border"><div class="text-[10px] font-bold text-slate-500">DSOs</div><div class="text-xl font-black">${totalDso}</div></div>
+          <div class="p-3 rounded-2xl bg-white border"><div class="text-[10px] font-bold text-slate-500">CSRs</div><div class="text-xl font-black">${totalCsr}</div></div>
+          <div class="p-3 rounded-2xl bg-white border"><div class="text-[10px] font-bold text-slate-500">Stall Boys</div><div class="text-xl font-black">${totalStall}</div></div>
+          <div class="p-3 rounded-2xl bg-white border"><div class="text-[10px] font-bold text-slate-500">Sold (${state.monthKey})</div><div class="text-xl font-black text-emerald-600">${monthSales}</div></div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white border space-y-2.5">
+          <div class="text-xs font-black text-slate-900">Quick Create Accounts</div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <button onclick="openCreateAccountModal('DSO')" class="py-2.5 rounded-xl bg-slate-900 text-white font-bold">+ DSO</button>
+            <button onclick="openCreateAccountModal('CSR')" class="py-2.5 rounded-xl bg-orange-600 text-white font-bold">+ CSR</button>
+            <button onclick="openCreateAccountModal('STALL')" class="py-2.5 rounded-xl bg-indigo-600 text-white font-bold">+ Stall Boy</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStockCards(table, ownerId, isOwnerOrAdmin) {
+      const items = (state[table] || []).filter(x => x.owner_id === ownerId);
+      if (!items.length) return `<div class="text-[11px] text-slate-400 italic py-2">No stock assigned yet.</div>`;
+      return items.map(item => `
+        <div class="p-2.5 rounded-xl border ${item.status === 'SOLD' ? 'bg-slate-50 opacity-75' : 'bg-white'} flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div>
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-[10px]">${item.category}</span>
+            <span class="font-bold ml-1">${item.number || '—'}</span>
+            <span class="text-slate-500 ml-1">Ser: ${item.serial || '—'}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="copyText('${item.number}','Number')" class="px-2 py-1 rounded bg-slate-100 font-bold text-[10px]">Copy No</button>
+            <button onclick="copyText('${item.serial}','Serial')" class="px-2 py-1 rounded bg-slate-100 font-bold text-[10px]">Copy Ser</button>
+            ${item.status === 'AVAILABLE' && isOwnerOrAdmin ? `
+              <button onclick="markItemSold('${table}','${item.id}')" class="px-2 py-1 rounded bg-emerald-600 text-white font-bold text-[10px]">Sold</button>
+            ` : `<span class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold text-[10px]">SOLD</span>`}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderDsosView() {
+      const isAdmin = state.auth.role === 'ADMIN';
+      const list = isAdmin ? state.dsos : state.dsos.filter(d => d.id === state.auth.userId);
+      return `
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black">DSO Accounts</h2>
+          ${isAdmin ? `<button onclick="openCreateAccountModal('DSO')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Add DSO</button>` : ''}
+        </div>
+        ${list.length ? list.map(d => `
+          <div class="p-3 rounded-2xl bg-white border space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-black text-sm">${d.name}</div>
+                <div class="text-[11px] text-slate-500">${d.phone || 'No phone'}</div>
+              </div>
+              ${isAdmin ? `<button onclick="openAddStockMenu('DSO','${d.id}','${d.name}')" class="px-2.5 py-1.5 rounded-lg bg-orange-600 text-white text-[11px] font-bold">+ Provide Stock</button>` : ''}
+            </div>
+            <div class="space-y-1.5">${renderStockCards('dso_stock', d.id, true)}</div>
+          </div>
+        `).join('') : `<div class="p-6 text-center bg-white rounded-2xl border text-xs text-slate-500">No DSO accounts yet.</div>`}
+      `;
+    }
+
+    function renderCsrView() {
+      const isAdmin = state.auth.role === 'ADMIN';
+      const csrs = isAdmin ? state.csrs : state.csrs.filter(c => c.id === state.auth.userId);
+      return `
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black">CSR Accounts</h2>
+          ${isAdmin ? `<button onclick="openCreateAccountModal('CSR')" class="px-3 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-bold">+ Add CSR</button>` : ''}
+        </div>
+        ${csrs.length ? csrs.map(c => `
+          <div class="p-3 rounded-2xl bg-white border space-y-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-black text-sm">${c.name}</div>
+                <div class="text-[11px] text-slate-500">${c.phone || 'No phone'}</div>
+              </div>
+              ${isAdmin ? `<button onclick="openAddStockMenu('CSR','${c.id}','${c.name}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">+ Provide Stock</button>` : ''}
+            </div>
+            <div class="space-y-1.5">${renderStockCards('csr_stock', c.id, true)}</div>
+          </div>
+        `).join('') : `<div class="p-6 text-center bg-white rounded-2xl border text-xs text-slate-500">No CSR accounts yet.</div>`}
+
+        ${isAdmin ? `
+          <div class="pt-3 flex items-center justify-between">
+            <h2 class="text-sm font-black">Stall Boy Accounts</h2>
+            <button onclick="openCreateAccountModal('STALL')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Stall Boy</button>
+          </div>
+          ${state.stall_boys.length ? state.stall_boys.map(s => {
+            const soldCount = state.stall_stock.filter(x => x.owner_id === s.id && x.status === 'SOLD' && x.month_key === state.monthKey).length;
+            const comm = calcStallCommission(soldCount, s.slabs);
+            return `
+              <div class="p-3 rounded-2xl bg-white border space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="font-black text-sm">${s.name}</div>
+                    <div class="text-[11px] text-slate-500">Target: ${soldCount}/${s.monthly_target || 50} • Comm: ${fmtMoney(comm)}</div>
+                  </div>
+                  <button onclick="openAddStockMenu('STALL','${s.id}','${s.name}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">+ Provide Stock</button>
+                </div>
+                <div class="space-y-1.5">${renderStockCards('stall_stock', s.id, true)}</div>
+              </div>
+            `;
+          }).join('') : `<div class="p-6 text-center bg-white rounded-2xl border text-xs text-slate-500">No Stall Boy accounts yet.</div>`}
+        ` : ''}
+      `;
+    }
+
+    function renderStallPortalView() {
+      const me = state.stall_boys.find(s => s.id === state.auth.userId);
+      if (!me) return `<div class="p-6 bg-white rounded-2xl border text-xs">Account not found.</div>`;
+      const soldCount = state.stall_stock.filter(x => x.owner_id === me.id && x.status === 'SOLD' && x.month_key === state.monthKey).length;
+      const comm = calcStallCommission(soldCount, me.slabs);
+
+      return `
+        <div class="p-4 rounded-2xl bg-indigo-600 text-white space-y-1">
+          <div class="text-xs font-bold opacity-80">My Stall Portal</div>
+          <div class="text-lg font-black">${me.name}</div>
+          <div class="text-xs font-bold">Target: ${soldCount} / ${me.monthly_target || 50} • Earned: ${fmtMoney(comm)}</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+          <div><b>Notice:</b> ${state.stall_promos.admin_notice}</div>
+          <div><b>Activity Day:</b> ${state.stall_promos.activity_day_promo}</div>
+          <div><b>MNP Promo:</b> ${state.stall_promos.mnp_promo}</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-white border space-y-2">
+          <div class="text-xs font-black">My Stock</div>
+          ${renderStockCards('stall_stock', me.id, true)}
+        </div>
+      `;
+    }
+
+    function renderHistoryView() {
+      const rows = (state.sales_history || []).filter(s => s.month_key === state.monthKey);
+      return `
+        <h2 class="text-sm font-black">Sales History (${state.monthKey})</h2>
+        <div class="space-y-1.5">
+          ${rows.length ? rows.map(r => `
+            <div class="p-2.5 rounded-xl bg-white border flex items-center justify-between gap-2 text-[11px]">
+              <div>
+                <div class="font-bold">${r.owner_name} • ${r.category}</div>
+                <div class="text-slate-500">No: ${r.number || '—'} • Ser: ${r.serial || '—'}</div>
+              </div>
+              <button onclick="unsoldHistoryItem('${r.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold text-[10px]">Unsold</button>
+            </div>
+          `).join('') : `<div class="p-6 text-center bg-white rounded-2xl border text-xs text-slate-500">No sales recorded this month.</div>`}
+        </div>
+      `;
+    }
+
+    // ---------- MAIN RENDER ----------
+    function render() {
+      if (isRendering) {
+        pendingRender = true;
+        return;
+      }
+      isRendering = true;
+      try {
+        const role = state.auth?.role || 'GUEST';
+        const authBtn = document.getElementById('authBtn');
+        if (authBtn) {
+          if (role === 'GUEST') {
+            authBtn.textContent = 'Login';
+          } else if (role === 'ADMIN') {
+            authBtn.textContent = 'Admin';
+          } else {
+            const list = role === 'DSO' ? state.dsos : role === 'CSR' ? state.csrs : state.stall_boys;
+            const acct = (list || []).find(u => u.id === state.auth.userId);
+            authBtn.textContent = acct ? acct.name.split(' ')[0] : role;
+          }
+        }
+
+        const monthPicker = document.getElementById('monthPicker');
+        if (monthPicker && monthPicker.value !== state.monthKey) monthPicker.value = state.monthKey;
+
+        const nav = document.getElementById('bottomNav');
+        const navInner = document.getElementById('bottomNavInner');
+        const view = document.getElementById('appView');
+        if (!view) return;
+
+        if (role === 'GUEST' || !state.auth?.loggedIn) {
+          if (nav) nav.classList.add('hidden');
+          view.innerHTML = `
+            <div class="p-6 rounded-3xl bg-white border shadow-sm space-y-4 text-center mt-6">
+              <div class="w-12 h-12 rounded-2xl bg-orange-600 text-white font-black flex items-center justify-center mx-auto">D4</div>
+              <div class="space-y-1">
+                <h2 class="text-base font-black text-slate-900">DHK0004 Franchise Login Required</h2>
+                <p class="text-xs text-slate-500">No staff accounts are shown before login. Admin creates DSO, CSR &amp; Stall Boy accounts, then each user logs in with their Name/Phone &amp; Password.</p>
+              </div>
+              <button onclick="openAuthModal()" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">Login (Admin / DSO / CSR / Stall Boy)</button>
+            </div>
+          `;
+          updateSyncBadge();
+          return;
+        }
+
+        if (nav) nav.classList.remove('hidden');
+        const tabs = role === 'ADMIN'
+          ? [
+              { id: 'home', label: 'Admin' },
+              { id: 'dsos', label: 'DSOs' },
+              { id: 'csr', label: 'CSR & Stall' },
+              { id: 'history', label: 'History' }
+            ]
+          : role === 'CSR'
+            ? [
+                { id: 'csr', label: 'My CSR' },
+                { id: 'history', label: 'History' }
+              ]
+            : role === 'DSO'
+              ? [
+                  { id: 'dsos', label: 'My DSO' },
+                  { id: 'history', label: 'History' }
+                ]
+              : [
+                  { id: 'stall', label: 'My Stall' },
+                  { id: 'history', label: 'History' }
+                ];
+
+        if (!tabs.some(t => t.id === state.activeTab)) {
+          state.activeTab = tabs[0].id;
+        }
+
+        if (navInner) {
+          navInner.innerHTML = tabs.map(t => `
+            <button onclick="state.activeTab='${t.id}'; saveState(); render();" class="py-2.5 text-[11px] font-extrabold rounded-xl transition ${state.activeTab === t.id ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'}">${t.label}</button>
+          `).join('');
+        }
+
+        if (state.activeTab === 'home') view.innerHTML = renderHomeView();
+        else if (state.activeTab === 'dsos') view.innerHTML = renderDsosView();
+        else if (state.activeTab === 'csr') view.innerHTML = renderCsrView();
+        else if (state.activeTab === 'stall') view.innerHTML = renderStallPortalView();
+        else if (state.activeTab === 'history') view.innerHTML = renderHistoryView();
+
+        updateSyncBadge();
+      } catch (err) {
+        console.error('render error:', err);
+      } finally {
+        isRendering = false;
+        if (pendingRender) {
+          pendingRender = false;
+          render();
+        }
+      }
+    }
+
+    window.addEventListener('online', () => { updateSyncBadge(); syncNow(true); });
+    window.addEventListener('offline', () => { updateSyncBadge(); });
+    window.addEventListener('load', () => {
+      render();
+      if (navigator.onLine) syncNow(true);
+      setInterval(() => {
+        if (navigator.onLine && (state.sync_queue?.length || 0) > 0) syncNow(true);
+      }, 30000);
+    });
+  </script>
+</body>
+</html>
