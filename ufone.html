@@ -127,12 +127,13 @@
         dso_stock: [],
         csrs: [],
         csr_stock: [],
+        csr_ledger: [],
         stall_boys: [],
         stall_stock: [],
         stall_promos: {
-          admin_notice: 'Daily cash return before 8 PM. Keep SIM & MNP serials accurate.',
-          activity_day_promo: 'Activity Day: Extra Rs 20 bonus on 10+ SIM activations today.',
-          mnp_promo: 'MNP Promo: Extra Rs 50 bonus per completed MNP port-in.'
+          admin_notice: '',
+          activity_day_promo: '',
+          mnp_promo: ''
         },
         sales_history: [],
         sync_queue: [],
@@ -344,7 +345,7 @@
 
           <div class="p-3 rounded-xl bg-slate-50 border space-y-2">
             <div class="font-extrabold text-slate-900">Admin Login</div>
-            <input id="adminPinInput" type="password" placeholder="Admin PIN (default: 1234)" class="w-full px-3 py-2 rounded-lg border bg-white" />
+            <input id="adminPinInput" type="password" placeholder="Enter Admin PIN" class="w-full px-3 py-2 rounded-lg border bg-white" />
             <button onclick="loginAdminPin()" class="w-full py-2 rounded-xl bg-orange-600 text-white font-bold">Login as Admin</button>
           </div>
 
@@ -374,7 +375,7 @@
 
     function loginAdminPin() {
       const pin = document.getElementById('adminPinInput')?.value?.trim() || '';
-      if (pin !== ADMIN_PIN) return showToast('Invalid Admin PIN (default 1234)', 'error');
+      if (pin !== ADMIN_PIN) return showToast('Invalid Admin PIN', 'error');
       state.auth = { role: 'ADMIN', userId: null, loggedIn: true };
       state.activeTab = 'home';
       saveState();
@@ -464,6 +465,8 @@
         state.dsos.push(record);
         enqueueSync('dsos', record);
       } else if (type === 'CSR') {
+        record.easyload_balance = 0;
+        record.cash_balance = 0;
         state.csrs.push(record);
         enqueueSync('csrs', record);
       } else {
@@ -480,6 +483,130 @@
       closeModal();
       render();
       showToast(`${type} account created`, 'success');
+    }
+
+    // ---------- CSR EASYLOAD, CASH & SALE ACTIONS ----------
+    function openProvideEasyLoadModal(csrId) {
+      if (!requireAdmin()) return;
+      const csr = state.csrs.find(c => c.id === csrId);
+      if (!csr) return;
+      openModal(`Provide EasyLoad → ${csr.name}`, `
+        <div class="space-y-2.5 text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50 border">Current EasyLoad Balance: <b>${fmtMoney(csr.easyload_balance || 0)}</b></div>
+          <input id="elAmount" type="number" placeholder="EasyLoad Amount (e.g. 5000)" class="w-full px-3 py-2 rounded-lg border" />
+          <div class="text-[10px] text-emerald-700 font-bold">+2.5% commission will be added automatically to EasyLoad balance.</div>
+          <button onclick="submitProvideEasyLoad('${csrId}')" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Issue EasyLoad</button>
+        </div>
+      `);
+    }
+
+    function submitProvideEasyLoad(csrId) {
+      const csr = state.csrs.find(c => c.id === csrId);
+      const amt = Number(document.getElementById('elAmount')?.value || 0);
+      if (!csr || amt <= 0) return showToast('Enter a valid amount', 'error');
+      const totalAdd = Math.round(amt * 1.025);
+      csr.easyload_balance = Number(csr.easyload_balance || 0) + totalAdd;
+      const entry = {
+        id: uid(),
+        csr_id: csr.id,
+        csr_name: csr.name,
+        type: 'EASYLOAD_ISSUE',
+        amount: amt,
+        total_with_comm: totalAdd,
+        month_key: state.monthKey,
+        created_at: new Date().toISOString()
+      };
+      state.csr_ledger = state.csr_ledger || [];
+      state.csr_ledger.unshift(entry);
+      enqueueSync('csrs', csr);
+      saveState();
+      closeModal();
+      render();
+      showToast(`Issued ${fmtMoney(amt)} (+2.5% = ${fmtMoney(totalAdd)})`, 'success');
+    }
+
+    function openCsrSaleActionModal(csrId, actionType) {
+      const csr = state.csrs.find(c => c.id === csrId);
+      if (!csr) return;
+      const labels = {
+        EASYLOAD_SALE: 'EasyLoad Sale',
+        MNP_SALE: 'MNP Sale',
+        REPLACEMENT_SALE: 'SIM Replacement',
+        CASH_DEPOSIT: 'Cash Deposit / Receive',
+        CASH_RETURN_HAND: 'Cash Return (By Hand)',
+        BANK_TRANSFER: 'Bank Transfer',
+        FRANCHISE_EXPENSE: 'Franchise Expense'
+      };
+      openModal(`${labels[actionType] || actionType} — ${csr.name}`, `
+        <div class="space-y-2.5 text-xs">
+          ${actionType === 'EASYLOAD_SALE' ? `
+            <div class="p-2 rounded-lg bg-slate-50 border">Available Load: <b>${fmtMoney(csr.easyload_balance || 0)}</b></div>
+            <input id="actNumber" placeholder="Customer Number (optional)" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actAmount" type="number" placeholder="Load Sale Amount" class="w-full px-3 py-2 rounded-lg border" />
+          ` : actionType === 'CASH_DEPOSIT' ? `
+            <div class="p-2 rounded-lg bg-slate-50 border">Current Cash Balance: <b>${fmtMoney(csr.cash_balance || 0)}</b></div>
+            <input id="actAmount" type="number" placeholder="Cash Amount Received" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actNote" placeholder="Note (optional)" class="w-full px-3 py-2 rounded-lg border" />
+          ` : actionType === 'CASH_RETURN_HAND' ? `
+            <div class="p-2 rounded-lg bg-slate-50 border">Current Cash Balance: <b>${fmtMoney(csr.cash_balance || 0)}</b></div>
+            <input id="actAmount" type="number" placeholder="Cash Return Amount (By Hand)" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actNote" placeholder="Received By / Note (optional)" class="w-full px-3 py-2 rounded-lg border" />
+          ` : actionType === 'BANK_TRANSFER' ? `
+            <div class="p-2 rounded-lg bg-slate-50 border">Current Cash Balance: <b>${fmtMoney(csr.cash_balance || 0)}</b></div>
+            <input id="actAmount" type="number" placeholder="Transfer Amount (Rs)" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actSerial" placeholder="Bank Name / Ref / TID" class="w-full px-3 py-2 rounded-lg border" />
+          ` : actionType === 'FRANCHISE_EXPENSE' ? `
+            <div class="p-2 rounded-lg bg-slate-50 border">Current Cash Balance: <b>${fmtMoney(csr.cash_balance || 0)}</b></div>
+            <input id="actAmount" type="number" placeholder="Expense Amount (Rs)" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actSerial" placeholder="Expense Detail (e.g. Tea, Bill, Rent)" class="w-full px-3 py-2 rounded-lg border" />
+          ` : `
+            <input id="actNumber" placeholder="${actionType === 'MNP_SALE' ? 'MNP Port-In Number' : 'Replacement Number'}" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actSerial" placeholder="HLR / SIM Serial" class="w-full px-3 py-2 rounded-lg border" />
+            <input id="actAmount" type="number" value="0" placeholder="Cash Collected (Rs)" class="w-full px-3 py-2 rounded-lg border" />
+          `}
+          <button onclick="submitCsrSaleAction('${csrId}','${actionType}')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold">Save Entry</button>
+        </div>
+      `);
+    }
+
+    function submitCsrSaleAction(csrId, actionType) {
+      const csr = state.csrs.find(c => c.id === csrId);
+      if (!csr) return;
+      const num = (document.getElementById('actNumber')?.value || '').trim();
+      const ser = (document.getElementById('actSerial')?.value || document.getElementById('actNote')?.value || '').trim();
+      const amt = Number(document.getElementById('actAmount')?.value || 0);
+
+      if (actionType === 'EASYLOAD_SALE') {
+        if (amt <= 0) return showToast('Enter valid load amount', 'error');
+        if (Number(csr.easyload_balance || 0) < amt) return showToast('Insufficient EasyLoad balance', 'error');
+        csr.easyload_balance = Number(csr.easyload_balance || 0) - amt;
+        csr.cash_balance = Number(csr.cash_balance || 0) + amt;
+      } else if (['CASH_DEPOSIT', 'CASH_RETURN_HAND', 'BANK_TRANSFER', 'FRANCHISE_EXPENSE'].includes(actionType)) {
+        if (amt <= 0) return showToast('Enter valid amount', 'error');
+        csr.cash_balance = Math.max(0, Number(csr.cash_balance || 0) - amt);
+      } else {
+        if (!num) return showToast('Enter number', 'error');
+        csr.cash_balance = Number(csr.cash_balance || 0) + amt;
+      }
+
+      const sale = {
+        id: uid(),
+        source_table: 'csr_stock',
+        owner_id: csr.id,
+        owner_name: csr.name,
+        category: actionType,
+        number: num || `Rs ${amt}`,
+        serial: ser || '',
+        month_key: state.monthKey,
+        sold_at: new Date().toISOString()
+      };
+      state.sales_history.unshift(sale);
+      enqueueSync('csrs', csr);
+      enqueueSync('sales_history', sale);
+      saveState();
+      closeModal();
+      render();
+      showToast('Saved successfully', 'success');
     }
 
     // ---------- STOCK ADD (SIM / HLR / eSIM ONE-BY-ONE) ----------
@@ -586,17 +713,102 @@
     }
 
     function calcStallCommission(count, slabs) {
-      const list = slabs || [
+      const list = Array.isArray(slabs) && slabs.length ? slabs : [
         { from: 1, to: 15, rate: 50 },
         { from: 16, to: 30, rate: 100 },
         { from: 31, to: 50, rate: 150 }
       ];
       let total = 0;
       for (let i = 1; i <= count; i++) {
-        const s = list.find(x => i >= x.from && i <= x.to) || list[list.length - 1];
+        const s = list.find(x => i >= Number(x.from) && i <= Number(x.to)) || list[list.length - 1];
         total += Number(s?.rate || 0);
       }
       return total;
+    }
+
+    function openEditStallCommissionModal(stallId) {
+      if (!requireAdmin()) return;
+      const s = state.stall_boys.find(x => x.id === stallId);
+      if (!s) return;
+      const slabs = Array.isArray(s.slabs) && s.slabs.length ? s.slabs : [
+        { from: 1, to: 15, rate: 50 },
+        { from: 16, to: 30, rate: 100 },
+        { from: 31, to: 50, rate: 150 }
+      ];
+      openModal(`Target & Commission → ${s.name}`, `
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="text-[10px] font-bold text-slate-600">Monthly Target (SIM + MNP)</label>
+            <input id="editStallTarget" type="number" value="${s.monthly_target || 50}" class="w-full px-3 py-2 rounded-lg border" />
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-slate-500">
+            <div>From QTY</div><div>To QTY</div><div>Rate (Rs)</div>
+          </div>
+          ${slabs.map((sl, i) => `
+            <div class="grid grid-cols-3 gap-1.5">
+              <input id="slabFrom_${i}" type="number" value="${sl.from}" class="px-2 py-1.5 rounded-lg border" />
+              <input id="slabTo_${i}" type="number" value="${sl.to}" class="px-2 py-1.5 rounded-lg border" />
+              <input id="slabRate_${i}" type="number" value="${sl.rate}" class="px-2 py-1.5 rounded-lg border" />
+            </div>
+          `).join('')}
+          <button onclick="saveStallCommission('${s.id}', ${slabs.length})" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold">Update Structure</button>
+        </div>
+      `);
+    }
+
+    function saveStallCommission(stallId, count) {
+      const s = state.stall_boys.find(x => x.id === stallId);
+      if (!s) return;
+      s.monthly_target = Number(document.getElementById('editStallTarget')?.value || 50);
+      const nextSlabs = [];
+      for (let i = 0; i < count; i++) {
+        nextSlabs.push({
+          from: Number(document.getElementById(`slabFrom_${i}`)?.value || 1),
+          to: Number(document.getElementById(`slabTo_${i}`)?.value || 15),
+          rate: Number(document.getElementById(`slabRate_${i}`)?.value || 0)
+        });
+      }
+      s.slabs = nextSlabs;
+      enqueueSync('stall_boys', s);
+      saveState();
+      closeModal();
+      render();
+      showToast('Commission structure updated', 'success');
+    }
+
+    function openEditStallPromosModal() {
+      if (!requireAdmin()) return;
+      const p = state.stall_promos || {};
+      openModal('Update Stall Boy Messages & Promos', `
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="text-[10px] font-bold text-slate-600">Admin Notice</label>
+            <textarea id="promoNotice" rows="2" placeholder="Leave blank for no notice" class="w-full px-3 py-2 rounded-lg border">${p.admin_notice || ''}</textarea>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600">Activity Day Promo</label>
+            <textarea id="promoActivity" rows="2" placeholder="Leave blank for no promo" class="w-full px-3 py-2 rounded-lg border">${p.activity_day_promo || ''}</textarea>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-600">MNP Promo</label>
+            <textarea id="promoMnp" rows="2" placeholder="Leave blank for no promo" class="w-full px-3 py-2 rounded-lg border">${p.mnp_promo || ''}</textarea>
+          </div>
+          <button onclick="saveStallPromos()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold">Save Messages</button>
+        </div>
+      `);
+    }
+
+    function saveStallPromos() {
+      state.stall_promos = {
+        admin_notice: (document.getElementById('promoNotice')?.value || '').trim(),
+        activity_day_promo: (document.getElementById('promoActivity')?.value || '').trim(),
+        mnp_promo: (document.getElementById('promoMnp')?.value || '').trim()
+      };
+      enqueueSync('stall_promos', { id: 'default', ...state.stall_promos });
+      saveState();
+      closeModal();
+      render();
+      showToast('Messages updated', 'success');
     }
 
     // ---------- VIEWS ----------
@@ -678,34 +890,66 @@
           ${isAdmin ? `<button onclick="openCreateAccountModal('CSR')" class="px-3 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-bold">+ Add CSR</button>` : ''}
         </div>
         ${csrs.length ? csrs.map(c => `
-          <div class="p-3 rounded-2xl bg-white border space-y-2">
-            <div class="flex items-center justify-between">
+          <div class="p-3 rounded-2xl bg-white border space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
               <div>
                 <div class="font-black text-sm">${c.name}</div>
                 <div class="text-[11px] text-slate-500">${c.phone || 'No phone'}</div>
               </div>
-              ${isAdmin ? `<button onclick="openAddStockMenu('CSR','${c.id}','${c.name}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">+ Provide Stock</button>` : ''}
+              <div class="flex items-center gap-1.5">
+                ${isAdmin ? `<button onclick="openProvideEasyLoadModal('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">+ EasyLoad</button>` : ''}
+                ${isAdmin ? `<button onclick="openAddStockMenu('CSR','${c.id}','${c.name}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold">+ Stock</button>` : ''}
+              </div>
             </div>
+
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div class="text-[10px] font-bold text-emerald-700">EasyLoad Balance</div>
+                <div class="text-sm font-black text-emerald-900">${fmtMoney(c.easyload_balance || 0)}</div>
+              </div>
+              <div class="p-2 rounded-xl bg-amber-50 border border-amber-200">
+                <div class="text-[10px] font-bold text-amber-700">Cash in Hand</div>
+                <div class="text-sm font-black text-amber-900">${fmtMoney(c.cash_balance || 0)}</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
+              <button onclick="openCsrSaleActionModal('${c.id}','EASYLOAD_SALE')" class="py-2 rounded-lg bg-emerald-600 text-white font-bold">Load Sale</button>
+              <button onclick="openCsrSaleActionModal('${c.id}','MNP_SALE')" class="py-2 rounded-lg bg-indigo-600 text-white font-bold">MNP Sale</button>
+              <button onclick="openCsrSaleActionModal('${c.id}','REPLACEMENT_SALE')" class="py-2 rounded-lg bg-orange-600 text-white font-bold">Replacement</button>
+              <button onclick="openCsrSaleActionModal('${c.id}','CASH_DEPOSIT')" class="py-2 rounded-lg bg-slate-800 text-white font-bold">Cash Receive</button>
+              <button onclick="openCsrSaleActionModal('${c.id}','CASH_RETURN_HAND')" class="py-2 rounded-lg bg-sky-600 text-white font-bold">Cash By Hand</button>
+              <button onclick="openCsrSaleActionModal('${c.id}','BANK_TRANSFER')" class="py-2 rounded-lg bg-purple-600 text-white font-bold">Bank Transfer</button>
+              <button onclick="openCsrSaleActionModal('${c.id}','FRANCHISE_EXPENSE')" class="py-2 rounded-lg bg-rose-600 text-white font-bold col-span-2">Franchise Expense</button>
+            </div>
+
             <div class="space-y-1.5">${renderStockCards('csr_stock', c.id, true)}</div>
           </div>
         `).join('') : `<div class="p-6 text-center bg-white rounded-2xl border text-xs text-slate-500">No CSR accounts yet.</div>`}
 
         ${isAdmin ? `
-          <div class="pt-3 flex items-center justify-between">
+          <div class="pt-3 flex items-center justify-between gap-2">
             <h2 class="text-sm font-black">Stall Boy Accounts</h2>
-            <button onclick="openCreateAccountModal('STALL')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Stall Boy</button>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openEditStallPromosModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-bold">Notices</button>
+              <button onclick="openCreateAccountModal('STALL')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Stall Boy</button>
+            </div>
           </div>
           ${state.stall_boys.length ? state.stall_boys.map(s => {
             const soldCount = state.stall_stock.filter(x => x.owner_id === s.id && x.status === 'SOLD' && x.month_key === state.monthKey).length;
+            const availCount = state.stall_stock.filter(x => x.owner_id === s.id && x.status === 'AVAILABLE').length;
             const comm = calcStallCommission(soldCount, s.slabs);
             return `
               <div class="p-3 rounded-2xl bg-white border space-y-2">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                   <div>
                     <div class="font-black text-sm">${s.name}</div>
-                    <div class="text-[11px] text-slate-500">Target: ${soldCount}/${s.monthly_target || 50} • Comm: ${fmtMoney(comm)}</div>
+                    <div class="text-[11px] text-slate-500">Sold QTY: <b>${soldCount}</b> / ${s.monthly_target || 50} • Avail: <b>${availCount}</b> • Comm: <b>${fmtMoney(comm)}</b></div>
                   </div>
-                  <button onclick="openAddStockMenu('STALL','${s.id}','${s.name}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">+ Provide Stock</button>
+                  <div class="flex items-center gap-1">
+                    <button onclick="openEditStallCommissionModal('${s.id}')" class="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-[10px] font-bold">Target/Slab</button>
+                    <button onclick="openAddStockMenu('STALL','${s.id}','${s.name}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">+ Provide Stock</button>
+                  </div>
                 </div>
                 <div class="space-y-1.5">${renderStockCards('stall_stock', s.id, true)}</div>
               </div>
@@ -719,19 +963,33 @@
       const me = state.stall_boys.find(s => s.id === state.auth.userId);
       if (!me) return `<div class="p-6 bg-white rounded-2xl border text-xs">Account not found.</div>`;
       const soldCount = state.stall_stock.filter(x => x.owner_id === me.id && x.status === 'SOLD' && x.month_key === state.monthKey).length;
+      const availCount = state.stall_stock.filter(x => x.owner_id === me.id && x.status === 'AVAILABLE').length;
       const comm = calcStallCommission(soldCount, me.slabs);
+      const slabs = Array.isArray(me.slabs) && me.slabs.length ? me.slabs : [];
+      const p = state.stall_promos || {};
+      const hasNotice = Boolean(p.admin_notice || p.activity_day_promo || p.mnp_promo);
 
       return `
         <div class="p-4 rounded-2xl bg-indigo-600 text-white space-y-1">
           <div class="text-xs font-bold opacity-80">My Stall Portal</div>
           <div class="text-lg font-black">${me.name}</div>
-          <div class="text-xs font-bold">Target: ${soldCount} / ${me.monthly_target || 50} • Earned: ${fmtMoney(comm)}</div>
+          <div class="text-xs font-bold">Sold QTY: ${soldCount} / ${me.monthly_target || 50} • Available: ${availCount} • Earned: ${fmtMoney(comm)}</div>
         </div>
-        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-1">
-          <div><b>Notice:</b> ${state.stall_promos.admin_notice}</div>
-          <div><b>Activity Day:</b> ${state.stall_promos.activity_day_promo}</div>
-          <div><b>MNP Promo:</b> ${state.stall_promos.mnp_promo}</div>
-        </div>
+        ${slabs.length ? `
+          <div class="p-3 rounded-2xl bg-white border text-xs space-y-1">
+            <div class="font-black text-slate-900">Commission Structure</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${slabs.map(sl => `<span class="px-2 py-1 rounded-lg bg-slate-100 font-bold text-[11px]">${sl.from}–${sl.to}: Rs ${sl.rate}/SIM</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+        ${hasNotice ? `
+          <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+            ${p.admin_notice ? `<div><b>Notice:</b> ${p.admin_notice}</div>` : ''}
+            ${p.activity_day_promo ? `<div><b>Activity Day:</b> ${p.activity_day_promo}</div>` : ''}
+            ${p.mnp_promo ? `<div><b>MNP Promo:</b> ${p.mnp_promo}</div>` : ''}
+          </div>
+        ` : ''}
         <div class="p-3 rounded-2xl bg-white border space-y-2">
           <div class="text-xs font-black">My Stock</div>
           ${renderStockCards('stall_stock', me.id, true)}
