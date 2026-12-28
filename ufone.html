@@ -21,7 +21,7 @@
     body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 84px; }
     header {
       position: sticky; top: 0; z-index: 30;
-      background: rgba(11,16,32,0.92); backdrop-filter: blur(10px);
+      background: rgba(11,16,32,0.94); backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
     }
@@ -53,6 +53,11 @@
       background: rgba(109,40,217,0.16); border: 1px solid rgba(167,139,250,0.4);
       border-radius: 10px; padding: 10px 12px; font-size: 13px;
     }
+    .error-box {
+      background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.45);
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #fecaca;
+      word-break: break-word; font-family: ui-monospace, monospace;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
     th { color: var(--muted); font-size: 12px; }
@@ -64,7 +69,7 @@
     .bottom-nav button { flex: 1; max-width: 170px; background: transparent; border: none; color: var(--muted); padding: 8px 4px; }
     .bottom-nav button.active { color: #fff; background: rgba(109,40,217,0.35); border-radius: 8px; }
     .modal-backdrop {
-      position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.7);
+      position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.72);
       display: none; align-items: center; justify-content: center; padding: 14px;
     }
     .modal-backdrop.open { display: flex; }
@@ -91,6 +96,7 @@
       <span id="syncStatus" class="pill">Offline • Queue: 0</span>
     </div>
     <div class="row">
+      <button id="diagBtn" class="ghost" onclick="openSyncDiagModal()">Sync Info</button>
       <button id="syncBtn" onclick="syncNow(false)">Sync Now</button>
       <button id="authBtn" class="primary" onclick="openAuthModal()">Login</button>
     </div>
@@ -117,6 +123,8 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnenZ1dXh4a2hkdWtjeGphcGp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Nzg0NzcsImV4cCI6MjExMjU1NDQ3N30.ntDpPwzDfJebTdYXbYYSxdtW3eON7GXs3ffF6Pkufqc';
     const STORAGE_KEY = 'dhk0004_franchise_state_v1';
     const ADMIN_PIN = '1234';
+
+    let lastSyncError = '';
 
     function uid() {
       return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
@@ -196,7 +204,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      window.__toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
     }
 
     function openModal(title, htmlBody) {
@@ -242,7 +250,7 @@
       });
       if (!res.ok) {
         const txt = await res.text().catch(() => '');
-        throw new Error(`Supabase ${method} ${path} (${res.status}): ${txt}`);
+        throw new Error(`HTTP ${res.status} on ${method} ${path}: ${txt}`);
       }
       if (method === 'GET') return res.json();
       return null;
@@ -286,14 +294,11 @@
         try {
           const rows = await sbRequest(`${table}?select=*`, 'GET');
           if (Array.isArray(rows) && rows.length > 0) {
-            if (key === 'csrs' || key === 'dsos' || key === 'stall_boys') {
-              state[key] = mergeByIdKeepSecret(state[key] || [], rows);
-            } else {
-              state[key] = mergeByIdKeepSecret(state[key] || [], rows);
-            }
+            state[key] = mergeByIdKeepSecret(state[key] || [], rows);
             pulled = true;
           }
         } catch (err) {
+          lastSyncError = err.message;
           console.warn(`Pull skipped for ${table}:`, err.message);
         }
       }
@@ -308,6 +313,7 @@
           pulled = true;
         }
       } catch (err) {
+        lastSyncError = err.message;
         console.warn('Pull skipped for stall_promos:', err.message);
       }
       if (pulled) {
@@ -323,12 +329,14 @@
         if (!silent) showToast('Offline — changes saved locally in queue');
         return;
       }
+      lastSyncError = '';
       const queue = [...(state.sync_queue || [])];
       const remaining = [];
       for (const item of queue) {
         try {
           await sbRequest(item.table, 'POST', item.record);
         } catch (err) {
+          lastSyncError = err.message;
           console.warn('Sync item failed, keeping in queue:', item.table, err.message);
           remaining.push(item);
         }
@@ -338,12 +346,39 @@
       try {
         await pullFromSupabase();
       } catch (err) {
+        lastSyncError = err.message;
         console.warn('Pull error:', err.message);
       }
       render();
       if (!silent) {
-        showToast(remaining.length ? `Synced with ${remaining.length} pending` : 'Synced with Supabase');
+        showToast(remaining.length ? `Pending: ${remaining.length} (click Sync Info)` : 'Synced with Supabase');
       }
+    }
+
+    function openSyncDiagModal() {
+      const q = state.sync_queue || [];
+      openModal('Supabase Sync Diagnostics', `
+        <div class="row">
+          <span class="badge">Network: ${navigator.onLine ? 'Online' : 'Offline'}</span>
+          <span class="badge">Pending Queue: ${q.length}</span>
+          <span class="badge">Last Sync: ${state.last_cloud_sync ? state.last_cloud_sync.slice(0, 19).replace('T', ' ') : 'Never'}</span>
+        </div>
+        ${lastSyncError ? `<div class="error-box">Last Error:
+${lastSyncError}</div>` : `<div class="notice-box">No sync errors captured in this session.</div>`}
+        <div class="row">
+          <button class="primary" onclick="syncNow(false);openSyncDiagModal()">Retry Sync</button>
+          <button class="danger" onclick="clearSyncQueue()">Clear Pending Queue</button>
+        </div>
+      `);
+    }
+
+    function clearSyncQueue() {
+      state.sync_queue = [];
+      lastSyncError = '';
+      saveState();
+      closeModal();
+      render();
+      showToast('Pending queue cleared');
     }
 
     function ensurePassword(user) {
@@ -638,7 +673,7 @@
 
     function openProvideStockModal(ownerType, ownerId) {
       openModal(`Provide Stock (${ownerType})`, `
-        <select id="stockType" onchange="toggleStockInputs()">
+        <select id="stockType">
           <option value="SIM">SIM (Normal / 0333)</option>
           <option value="HLR">HLR (Number + Serial)</option>
           <option value="ESIM">eSIM</option>
@@ -661,10 +696,6 @@
       div.className = 'row';
       div.innerHTML = `<input class="s-num" placeholder="Number / MSISDN" style="flex:1" /><input class="s-ser" placeholder="Serial / ICCID" style="flex:1" />`;
       wrap.appendChild(div);
-    }
-
-    function toggleStockInputs() {
-      // Keeps one-by-one number + serial rows for SIM, HLR, and eSIM
     }
 
     function submitStockRows(ownerType, ownerId) {
@@ -847,7 +878,7 @@
       showToast(type === 'REPLACEMENT' ? 'DSO Replacement recorded' : 'DSO SIM Sale recorded');
     }
 
-    function renderStaffCard(role, u, listKey) {
+    function renderStaffCard(role, u) {
       ensurePassword(u);
       const secId = `sec_${role}_${u.id}`;
       const canManage = state.auth.role === 'ADMIN';
@@ -869,9 +900,9 @@
           <div class="row">
             <button class="success" onclick="openCsrActionModal('${u.id}','ADD_LOAD')">+ EasyLoad</button>
             <button class="primary" onclick="openCsrActionModal('${u.id}','LOAD_SALE')">Load Sale</button>
-            <button onclick="openCsrActionModal('${u.id}','MNP_SALE')">MNP Sale</button>
-            <button onclick="openCsrActionModal('${u.id}','REPLACEMENT')">Replacement</button>
-            <button onclick="openCsrActionModal('${u.id}','CASH_IN')">Cash In</button>
+            <button class="primary" onclick="openCsrActionModal('${u.id}','MNP_SALE')">MNP Sale</button>
+            <button class="primary" onclick="openCsrActionModal('${u.id}','REPLACEMENT')">Replacement</button>
+            <button class="success" onclick="openCsrActionModal('${u.id}','CASH_IN')">Cash In</button>
             <button class="warn" onclick="openCsrActionModal('${u.id}','CASH_HAND')">Cash By Hand</button>
             <button class="warn" onclick="openCsrActionModal('${u.id}','BANK_TRANSFER')">Bank Transfer</button>
             <button class="danger" onclick="openCsrActionModal('${u.id}','EXPENSE')">Expense</button>
@@ -947,6 +978,7 @@
       try {
         if (!auth.loggedIn) {
           authBtn.textContent = 'Login';
+          authBtn.onclick = openAuthModal;
           nav.innerHTML = '';
           app.innerHTML = `
             <div class="card" style="text-align:center;padding:36px 20px;">
@@ -1005,6 +1037,7 @@
                   <button class="success" onclick="openCreateStaffModal('CSR')">+ CSR</button>
                   <button class="success" onclick="openCreateStaffModal('STALL')">+ Stall Boy</button>
                   <button class="primary" onclick="openNoticesModal()">Notices & Promos</button>
+                  <button class="ghost" onclick="openSyncDiagModal()">Sync Info</button>
                 </div>
               </div>
               <div class="muted">Last cloud sync: ${state.last_cloud_sync || 'Not synced yet'}</div>
@@ -1019,7 +1052,7 @@
               <h3>DSO Accounts</h3>
               ${auth.role === 'ADMIN' ? `<button class="success" onclick="openCreateStaffModal('DSO')">+ Create DSO</button>` : ''}
             </div>
-            ${list.length ? list.map(u => renderStaffCard('DSO', u, 'dsos')).join('') : `<div class="card muted">No DSO accounts.</div>`}
+            ${list.length ? list.map(u => renderStaffCard('DSO', u)).join('') : `<div class="card muted">No DSO accounts.</div>`}
           `;
         }
 
@@ -1030,7 +1063,7 @@
               <h3>CSR Accounts</h3>
               ${auth.role === 'ADMIN' ? `<button class="success" onclick="openCreateStaffModal('CSR')">+ Create CSR</button>` : ''}
             </div>
-            ${list.length ? list.map(u => renderStaffCard('CSR', u, 'csrs')).join('') : `<div class="card muted">No CSR accounts.</div>`}
+            ${list.length ? list.map(u => renderStaffCard('CSR', u)).join('') : `<div class="card muted">No CSR accounts.</div>`}
           `;
         }
 
@@ -1054,7 +1087,7 @@
               ` : ''}
             </div>
             ${notices ? `<div class="notice-box">${notices}</div>` : ''}
-            ${list.length ? list.map(u => renderStaffCard('STALL', u, 'stall_boys')).join('') : `<div class="card muted">No Stall Boy accounts.</div>`}
+            ${list.length ? list.map(u => renderStaffCard('STALL', u)).join('') : `<div class="card muted">No Stall Boy accounts.</div>`}
           `;
         }
 
