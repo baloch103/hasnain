@@ -1,1629 +1,618 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ufone Franchise Daharki — Load & Udhaar Ledger</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Supabase JS Client v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- Google Font: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script>
+// Yahan database_7.html ki poori const INITIAL_DATA = [...]; wali line paste karein
+const INITIAL_DATA = [];
 
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            tealbrand: {
-              50: '#f0fdfa',
-              100: '#ccfbf1',
-              500: '#14b8a6',
-              600: '#0d9488',
-              700: '#0f766e',
-              800: '#115e59',
-              900: '#134e4a',
-            }
-          }
-        }
+const AUTH_USERS = {
+  admin: { pass: 'admin123', role: 'admin', label: 'Admin (All)' },
+  raza: { pass: '123', role: 'rso', team: 'RAZA', label: 'RAZA' },
+  imambux: { pass: '123', role: 'rso', team: 'IMAM BUX', label: 'IMAM BUX' },
+  mansoor: { pass: '123', role: 'rso', team: 'MANSOOR', label: 'MANSOOR' },
+  office: { pass: '123', role: 'rso', team: 'OFFICE', label: 'OFFICE' },
+  faizan: { pass: '123', role: 'rso', team: 'FAIZAN1', label: 'FAIZAN1' }
+};
+
+const TEAM_SO_MAP = {
+  'RAZA': '923313122833',
+  'IMAM BUX': '923318016726',
+  'MANSOOR': '923332541145',
+  'OFFICE': '923337233868',
+  'FAIZAN1': '923337232282'
+};
+
+const STORAGE_KEY = 'ufone_dhk_retailers_v1';
+const TX_STORAGE_KEY = 'ufone_dhk_tx_v1';
+const PENDING_KEY = 'ufone_dhk_pending_v1';
+const PENDING_TX_KEY = 'ufone_dhk_pending_tx_v1';
+const NOTICE_KEY = 'ufone_dhk_notice_v1';
+const SESSION_KEY = 'ufone_dhk_session_v1';
+const SB_URL_KEY = 'imam_supabase_url';
+const SB_KEY_KEY = 'imam_supabase_key';
+const DEFAULT_SB_URL = 'https://egzvuuxxkhdukcxjapjv.supabase.co';
+const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnenZ1dXh4a2hkdWtjeGphcGp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Nzg0NzcsImV4cCI6MjExMjU1NDQ3N30.ntDpPwzDfJebTdYXbYYSxdtW3eON7GXs3ffF6Pkufqc';
+
+let records = [];
+let transactions = [];
+let currentUser = null;
+let statusFilter = 'all';
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2600);
+}
+
+function getSbConfig() {
+  return {
+    url: (localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL).trim().replace(/\/$/, ''),
+    key: (localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY).trim()
+  };
+}
+
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim().toLowerCase();
+  const p = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginError');
+  if (AUTH_USERS[u] && AUTH_USERS[u].pass === p) {
+    currentUser = { username: u, ...AUTH_USERS[u] };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+    err.style.display = 'none';
+    startApp();
+  } else {
+    err.style.display = 'block';
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem(SESSION_KEY);
+  currentUser = null;
+  document.getElementById('appShell').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('loginPass').value = '';
+}
+
+function startApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appShell').style.display = 'flex';
+  document.getElementById('userBadge').textContent = `Logged in: ${currentUser.label}`;
+
+  const workerSelect = document.getElementById('workerSelect');
+  if (currentUser.role === 'rso') {
+    workerSelect.value = currentUser.team;
+    workerSelect.disabled = true;
+    document.getElementById('adminNoticeBox').style.display = 'none';
+  } else {
+    workerSelect.value = 'All';
+    workerSelect.disabled = false;
+    document.getElementById('adminNoticeBox').style.display = 'block';
+  }
+
+  const notice = localStorage.getItem(NOTICE_KEY) || '';
+  if (notice) {
+    const nb = document.getElementById('noticeBar');
+    nb.textContent = '📢 ' + notice;
+    nb.style.display = 'block';
+    document.getElementById('noticeInput').value = notice;
+  }
+
+  const savedRec = localStorage.getItem(STORAGE_KEY);
+  records = savedRec ? JSON.parse(savedRec) : JSON.parse(JSON.stringify(INITIAL_DATA));
+  records.forEach(r => { if (r.balance === undefined) r.balance = 0; });
+
+  const savedTx = localStorage.getItem(TX_STORAGE_KEY);
+  transactions = savedTx ? JSON.parse(savedTx) : [];
+
+  const cfg = getSbConfig();
+  document.getElementById('sbUrlInput').value = cfg.url;
+  document.getElementById('sbKeyInput').value = cfg.key;
+
+  updateSyncBadge();
+  renderList();
+  renderDashboard();
+  renderAllLedger();
+
+  if (navigator.onLine) {
+    syncNow(true);
+  }
+}
+
+function init() {
+  const savedSess = localStorage.getItem(SESSION_KEY);
+  if (savedSess) {
+    try {
+      currentUser = JSON.parse(savedSess);
+      startApp();
+    } catch (e) {}
+  }
+  window.addEventListener('online', () => { updateSyncBadge(); syncNow(true); });
+  window.addEventListener('offline', () => { updateSyncBadge(); showToast('Offline Mode Active'); });
+}
+
+function switchView(view) {
+  ['retailers', 'dashboard', 'ledger', 'sync'].forEach(v => {
+    document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).style.display = (v === view ? 'block' : 'none');
+    document.getElementById('nav' + v.charAt(0).toUpperCase() + v.slice(1)).classList.toggle('active', v === view);
+  });
+  if (view === 'dashboard') renderDashboard();
+  if (view === 'ledger') renderAllLedger();
+}
+
+function updateSyncBadge() {
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  const pending = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]').length + JSON.parse(localStorage.getItem(PENDING_TX_KEY) || '[]').length;
+  if (!navigator.onLine) {
+    dot.classList.add('offline');
+    txt.textContent = pending > 0 ? `Offline (${pending})` : 'Offline';
+  } else if (pending > 0) {
+    dot.classList.add('offline');
+    txt.textContent = `Pending (${pending})`;
+  } else {
+    dot.classList.remove('offline');
+    txt.textContent = 'Supabase Live';
+  }
+}
+
+function isCompleted(r) {
+  return Boolean(r.name && r.name.trim() && r.cnic && r.cnic.trim());
+}
+
+function setStatusFilter(f, btn) {
+  statusFilter = f;
+  document.querySelectorAll('.filter-pills .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function renderList() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const team = currentUser.role === 'rso' ? currentUser.team : document.getElementById('workerSelect').value;
+  const teamRecords = records.filter(r => team === 'All' || r.team === team);
+
+  const doneCount = teamRecords.filter(isCompleted).length;
+  const totalUdhaar = teamRecords.reduce((s, r) => s + (Number(r.balance) || 0), 0);
+  document.getElementById('statTotal').textContent = teamRecords.length;
+  document.getElementById('statDone').textContent = doneCount;
+  document.getElementById('statPending').textContent = teamRecords.length - doneCount;
+  document.getElementById('statUdhaar').textContent = totalUdhaar.toLocaleString();
+
+  const filtered = teamRecords.filter(r => {
+    const done = isCompleted(r);
+    const bal = Number(r.balance) || 0;
+    if (statusFilter === 'pending' && done) return false;
+    if (statusFilter === 'done' && !done) return false;
+    if (statusFilter === 'udhaar' && bal <= 0) return false;
+    if (!q) return true;
+    return [r.retailer, r.bvs, r.name, r.cnic, r.address, r.team].some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  const c = document.getElementById('listContainer');
+  if (filtered.length === 0) {
+    c.innerHTML = '<div style="text-align:center; padding:40px; color:var(--muted);">No matching shops found.</div>';
+    return;
+  }
+
+  c.innerHTML = filtered.slice(0, 150).map(r => {
+    const done = isCompleted(r);
+    const bal = Number(r.balance) || 0;
+    return `
+      <div class="card ${bal > 0 ? 'has-udhaar' : (done ? 'completed' : '')}" onclick="openEditModal(${r.id})">
+        <div class="card-top">
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span class="sr-badge">#${r.id}</span>
+            <span class="team-badge">${r.team}</span>
+          </div>
+          ${bal > 0 ? `<span class="udhaar-badge">Udhaar: Rs. ${bal.toLocaleString()}</span>` :
+            `<span class="status-tag ${done ? 'status-done' : 'status-pending'}">${done ? '✅ Done' : '⏳ Pending'}</span>`}
+        </div>
+        <div class="retailer-num">${r.retailer}</div>
+        <div class="meta-row">
+          <span>BVS: <b>${r.bvs || '-'}</b></span>
+          <span>Telenor: <b>${r.telenor || '-'}</b></span>
+        </div>
+        ${(r.name || r.cnic) ? `<div class="filled-preview"><b>${r.name || 'No Name'}</b> • ${r.cnic || '-'}<br><span style="color:var(--muted);">${r.address || ''}</span></div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function openEditModal(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('editId').value = r.id;
+  document.getElementById('modalTitle').textContent = `Shop #${r.id} (${r.team})`;
+  document.getElementById('viewRetailer').textContent = r.retailer;
+  document.getElementById('viewBalance').textContent = `Rs. ${(Number(r.balance) || 0).toLocaleString()}`;
+  document.getElementById('viewSo').textContent = r.so || '';
+  document.getElementById('inpBvs').value = r.bvs || '';
+  document.getElementById('inpTelenor').value = r.telenor || '';
+  document.getElementById('inpTelenorImei').value = r.telenorImei || '';
+  document.getElementById('inpUloadSale').value = r.uloadSale || '';
+  document.getElementById('inpTelenorSale').value = r.telenorSale || '';
+  document.getElementById('inpName').value = r.name || '';
+  document.getElementById('inpCnic').value = r.cnic || '';
+  document.getElementById('inpAddress').value = r.address || '';
+  document.getElementById('inpFilledBy').value = r.filledBy || r.team || 'Admin';
+  switchModalTab('tx');
+  renderShopHistory(id);
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function switchModalTab(tab) {
+  ['tx', 'hist', 'prof'].forEach(t => {
+    document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).style.display = (t === tab ? 'block' : 'none');
+    document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1) + 'Btn').classList.toggle('active', t === tab);
+  });
+}
+
+function toggleTxFields() {
+  const k = document.getElementById('txKind').value;
+  document.getElementById('txNetGroup').style.display = k.startsWith('load_') ? 'block' : 'none';
+}
+
+async function submitTransaction() {
+  const id = parseInt(document.getElementById('editId').value, 10);
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  const kind = document.getElementById('txKind').value;
+  const amount = Number(document.getElementById('txAmount').value);
+  const note = document.getElementById('txNote').value.trim();
+  const network = kind.startsWith('load_') ? document.getElementById('txNetwork').value : 'Payment';
+  if (!amount || amount <= 0) { showToast('Enter valid amount'); return; }
+
+  const tx = {
+    id: Date.now(),
+    retailer_id: r.id,
+    so: r.so || '',
+    team: r.team || '',
+    retailer: r.retailer || '',
+    network,
+    tx_type: kind,
+    amount,
+    note,
+    created_by: currentUser.label,
+    created_at: new Date().toISOString()
+  };
+
+  if (kind === 'load_credit') r.balance = (Number(r.balance) || 0) + amount;
+  if (kind.startsWith('payment_')) r.balance = Math.max(0, (Number(r.balance) || 0) - amount);
+
+  transactions.unshift(tx);
+  localStorage.setItem(TX_STORAGE_KEY, JSON.stringify(transactions));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  document.getElementById('viewBalance').textContent = `Rs. ${(Number(r.balance) || 0).toLocaleString()}`;
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txNote').value = '';
+
+  renderList();
+  renderShopHistory(r.id);
+
+  // Queue & sync
+  const ptx = JSON.parse(localStorage.getItem(PENDING_TX_KEY) || '[]');
+  ptx.push(tx);
+  localStorage.setItem(PENDING_TX_KEY, JSON.stringify(ptx));
+  const pr = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+  pr.push(r.id);
+  localStorage.setItem(PENDING_KEY, JSON.stringify([...new Set(pr)]));
+  updateSyncBadge();
+
+  showToast('Transaction Saved!');
+  if (navigator.onLine) {
+    await pushPendingRetailers();
+    await pushPendingTx();
+  }
+}
+
+function renderShopHistory(id) {
+  const list = transactions.filter(t => t.retailer_id === id);
+  const el = document.getElementById('shopHistoryList');
+  if (list.length === 0) {
+    el.innerHTML = '<div style="text-align:center; padding:20px; color:var(--muted); font-size:13px;">No transactions yet.</div>';
+    return;
+  }
+  el.innerHTML = list.map(t => `
+    <div class="tx-item">
+      <div>
+        <div style="font-size:13px; font-weight:700;">${t.tx_type.replace('_', ' ').toUpperCase()} (${t.network})</div>
+        <div style="font-size:11px; color:var(--muted);">${new Date(t.created_at).toLocaleString()} • ${t.note || '-'}</div>
+      </div>
+      <div style="font-size:14px; font-weight:800; color:${t.tx_type.startsWith('payment_') ? 'var(--success)' : 'var(--warning)'};">
+        Rs. ${Number(t.amount).toLocaleString()}
+      </div>
+    </div>
+  `).join('');
+}
+
+async function saveRecord() {
+  const id = parseInt(document.getElementById('editId').value, 10);
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  r.bvs = document.getElementById('inpBvs').value.trim();
+  r.telenor = document.getElementById('inpTelenor').value.trim();
+  r.telenorImei = document.getElementById('inpTelenorImei').value.trim();
+  r.uloadSale = document.getElementById('inpUloadSale').value.trim();
+  r.telenorSale = document.getElementById('inpTelenorSale').value.trim();
+  r.name = document.getElementById('inpName').value.trim();
+  r.cnic = document.getElementById('inpCnic').value.trim();
+  r.address = document.getElementById('inpAddress').value.trim();
+  r.filledBy = document.getElementById('inpFilledBy').value;
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  const pr = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+  pr.push(r.id);
+  localStorage.setItem(PENDING_KEY, JSON.stringify([...new Set(pr)]));
+  updateSyncBadge();
+  closeModal('editModal');
+  renderList();
+  showToast('Profile Saved!');
+  if (navigator.onLine) await pushPendingRetailers();
+}
+
+function openAddShopModal() {
+  if (currentUser.role === 'rso') document.getElementById('newTeam').value = currentUser.team;
+  document.getElementById('addShopModal').classList.add('open');
+}
+
+async function addNewShop() {
+  const team = document.getElementById('newTeam').value;
+  const retailer = document.getElementById('newRetailer').value.trim();
+  if (!retailer) { showToast('Enter retailer number'); return; }
+  const nextId = records.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0) + 1;
+  const newRec = {
+    id: nextId,
+    so: TEAM_SO_MAP[team] || '',
+    team,
+    retailer,
+    bvs: document.getElementById('newBvs').value.trim(),
+    telenor: '',
+    telenorImei: '',
+    uloadSale: '',
+    telenorSale: '',
+    name: document.getElementById('newName').value.trim(),
+    cnic: document.getElementById('newCnic').value.trim(),
+    address: document.getElementById('newAddress').value.trim(),
+    filledBy: currentUser.label,
+    balance: 0
+  };
+  records.push(newRec);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  const pr = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+  pr.push(nextId);
+  localStorage.setItem(PENDING_KEY, JSON.stringify([...new Set(pr)]));
+  closeModal('addShopModal');
+  renderList();
+  showToast(`Shop #${nextId} Added!`);
+  if (navigator.onLine) await pushPendingRetailers();
+}
+
+function renderDashboard() {
+  const team = currentUser.role === 'rso' ? currentUser.team : 'All';
+  const txs = transactions.filter(t => team === 'All' || t.team === team);
+  const recs = records.filter(r => team === 'All' || r.team === team);
+  const totalLoad = txs.filter(t => t.tx_type.startsWith('load_')).reduce((s, t) => s + Number(t.amount), 0);
+  const totalRec = txs.filter(t => t.tx_type.startsWith('payment_') || t.tx_type === 'load_cash').reduce((s, t) => s + Number(t.amount), 0);
+  const totalUdhaar = recs.reduce((s, r) => s + (Number(r.balance) || 0), 0);
+
+  document.getElementById('sumLoad').textContent = `Rs. ${totalLoad.toLocaleString()}`;
+  document.getElementById('sumRec').textContent = `Rs. ${totalRec.toLocaleString()}`;
+  document.getElementById('sumUdhaar').textContent = `Rs. ${totalUdhaar.toLocaleString()}`;
+  document.getElementById('sumTxCount').textContent = txs.length;
+
+  const teams = ['RAZA', 'IMAM BUX', 'MANSOOR', 'OFFICE', 'FAIZAN1'];
+  document.getElementById('rsoBreakdownList').innerHTML = teams.map(tm => {
+    const tr = records.filter(r => r.team === tm);
+    const bal = tr.reduce((s, r) => s + (Number(r.balance) || 0), 0);
+    return `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--border); font-size:13px;">
+      <span><b>${tm}</b> (${tr.length} shops)</span>
+      <span style="color:${bal > 0 ? 'var(--danger)' : 'var(--muted)'}; font-weight:700;">Rs. ${bal.toLocaleString()}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderAllLedger() {
+  const team = currentUser.role === 'rso' ? currentUser.team : 'All';
+  const list = transactions.filter(t => team === 'All' || t.team === team).slice(0, 100);
+  const el = document.getElementById('allLedgerList');
+  if (list.length === 0) {
+    el.innerHTML = '<div style="text-align:center; padding:30px; color:var(--muted);">No transactions recorded yet.</div>';
+    return;
+  }
+  el.innerHTML = list.map(t => `
+    <div class="tx-item">
+      <div>
+        <div style="font-size:13px; font-weight:700;">${t.retailer} (${t.team})</div>
+        <div style="font-size:11px; color:var(--muted);">${t.tx_type.replace('_', ' ').toUpperCase()} • ${new Date(t.created_at).toLocaleString()}</div>
+      </div>
+      <div style="font-size:14px; font-weight:800; color:${t.tx_type.startsWith('payment_') ? 'var(--success)' : 'var(--warning)'};">Rs. ${Number(t.amount).toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+
+function callRetailer() {
+  const num = document.getElementById('viewRetailer').textContent.trim();
+  window.location.href = 'tel:+' + num;
+}
+
+function waRetailer() {
+  const id = parseInt(document.getElementById('editId').value, 10);
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  const msg = `Ufone Franchise Daharki\nShop: ${r.name || r.retailer}\nPending Udhaar Balance: Rs. ${(Number(r.balance) || 0).toLocaleString()}\nShukriya!`;
+  window.open(`https://wa.me/${r.retailer}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function saveNotice() {
+  const val = document.getElementById('noticeInput').value.trim();
+  localStorage.setItem(NOTICE_KEY, val);
+  const nb = document.getElementById('noticeBar');
+  if (val) { nb.textContent = '📢 ' + val; nb.style.display = 'block'; } else { nb.style.display = 'none'; }
+  showToast('Notice Published!');
+}
+
+function toSupabaseRow(r) {
+  return {
+    id: Number(r.id), so: r.so || '', team: r.team || '', retailer: r.retailer || '',
+    bvs: r.bvs || '', telenor: r.telenor || '', telenor_imei: r.telenorImei || '',
+    uload_sale: r.uloadSale || '', telenor_sale: r.telenorSale || '', name: r.name || '',
+    cnic: r.cnic || '', address: r.address || '', filled_by: r.filledBy || '',
+    balance: Number(r.balance) || 0, updated_at: new Date().toISOString()
+  };
+}
+
+async function pushPendingRetailers() {
+  const cfg = getSbConfig();
+  const pr = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+  if (!pr.length || !navigator.onLine) return;
+  const rows = records.filter(r => pr.includes(r.id)).map(toSupabaseRow);
+  const res = await fetch(`${cfg.url}/rest/v1/retailers?on_conflict=id`, {
+    method: 'POST',
+    headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(rows)
+  });
+  if (res.ok) { localStorage.setItem(PENDING_KEY, '[]'); updateSyncBadge(); }
+}
+
+async function pushPendingTx() {
+  const cfg = getSbConfig();
+  const ptx = JSON.parse(localStorage.getItem(PENDING_TX_KEY) || '[]');
+  if (!ptx.length || !navigator.onLine) return;
+  const payload = ptx.map(t => ({
+    retailer_id: t.retailer_id, so: t.so, network: t.network, tx_type: t.tx_type,
+    amount: t.amount, note: t.note, created_by: t.created_by, created_at: t.created_at
+  }));
+  const res = await fetch(`${cfg.url}/rest/v1/transactions`, {
+    method: 'POST',
+    headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}`, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) { localStorage.setItem(PENDING_TX_KEY, '[]'); updateSyncBadge(); }
+}
+
+async function pushAllToSupabase() {
+  const cfg = getSbConfig();
+  if (!navigator.onLine) { showToast('Internet required'); return; }
+  showToast('Uploading 531 shops...');
+  const batchSize = 50;
+  for (let i = 0; i < records.length; i += batchSize) {
+    const batch = records.slice(i, i + batchSize).map(toSupabaseRow);
+    const res = await fetch(`${cfg.url}/rest/v1/retailers?on_conflict=id`, {
+      method: 'POST',
+      headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(batch)
+    });
+    if (!res.ok) { alert('Upload Error: ' + await res.text()); return; }
+  }
+  showToast('✅ All 531 shops uploaded!');
+}
+
+async function syncNow(silent) {
+  if (!navigator.onLine) { if (!silent) showToast('No internet'); return; }
+  const cfg = getSbConfig();
+  await pushPendingRetailers();
+  await pushPendingTx();
+  try {
+    const rRes = await fetch(`${cfg.url}/rest/v1/retailers?select=*&order=id.asc`, {
+      headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
+    });
+    if (rRes.ok) {
+      const data = await rRes.json();
+      if (Array.isArray(data) && data.length > 0) {
+        data.forEach(row => {
+          const idx = records.findIndex(x => x.id === Number(row.id));
+          const mapped = {
+            id: Number(row.id), so: row.so || '', team: row.team || '', retailer: row.retailer || '',
+            bvs: row.bvs || '', telenor: row.telenor || '', telenorImei: row.telenor_imei || '',
+            uloadSale: row.uload_sale || '', telenorSale: row.telenor_sale || '', name: row.name || '',
+            cnic: row.cnic || '', address: row.address || '', filledBy: row.filled_by || '',
+            balance: Number(row.balance) || 0
+          };
+          if (idx !== -1) records[idx] = mapped; else records.push(mapped);
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        renderList();
       }
     }
-  </script>
+    if (!silent) showToast('✅ Synced with Supabase!');
+  } catch (e) {
+    if (!silent) showToast('Sync failed');
+  }
+}
 
-  <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background-color: #e2e8f0;
-      font-family: 'Inter', system-ui, sans-serif;
-      color: #0f172a;
-      overflow-x: hidden;
-    }
-    /* Mobile-first centered app shell on desktop */
-    .app-shell {
-      max-width: 520px;
-      margin: 0 auto;
-      min-height: 100vh;
-      background-color: #f8fafc;
-      position: relative;
-      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
-      padding-bottom: 84px;
-    }
-    /* Custom scrollbar hiding for horizontal pills */
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+function saveSupabaseConfig() {
+  localStorage.setItem(SB_URL_KEY, document.getElementById('sbUrlInput').value.trim());
+  localStorage.setItem(SB_KEY_KEY, document.getElementById('sbKeyInput').value.trim());
+  showToast('Config Saved!');
+  syncNow(false);
+}
 
-    /* Smooth modal animations */
-    @keyframes slideUp {
-      from { transform: translateY(100%); opacity: 0.5; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: scale(0.97); }
-      to { opacity: 1; transform: scale(1); }
-    }
-    .animate-slide-up { animation: slideUp 0.25s ease-out forwards; }
-    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
-
-    /* Floating toast */
-    #toast-container {
-      position: fixed;
-      top: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 9999;
-      width: calc(100% - 32px);
-      max-width: 480px;
-      pointer-events: none;
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="flex flex-col gap-2"></div>
-
-  <!-- ===================== LOGIN SCREEN ===================== -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-tealbrand-900 via-tealbrand-800 to-slate-900">
-    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden animate-fade-in">
-      <!-- Top Brand Banner -->
-      <div class="bg-gradient-to-r from-tealbrand-700 to-tealbrand-800 px-6 pt-8 pb-6 text-white text-center relative">
-        <div class="w-16 h-16 bg-white/15 backdrop-blur rounded-2xl flex items-center justify-center mx-auto mb-3 border border-white/25 shadow-inner">
-          <svg class="w-9 h-9 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <h1 class="text-xl font-extrabold tracking-tight">Ufone Franchise Daharki</h1>
-        <p class="text-tealbrand-100 text-xs mt-1 font-medium">Ufone & Telenor Load & Credit (Udhaar) Ledger</p>
-      </div>
-
-      <!-- Login Form -->
-      <form id="login-form" class="p-6 space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username</label>
-          <input type="text" id="login-username" required autocomplete="username" placeholder="e.g. admin, raza, imambux..."
-            class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-tealbrand-600 focus:border-tealbrand-600 transition" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Password</label>
-          <div class="relative">
-            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter password"
-              class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-tealbrand-600 focus:border-tealbrand-600 transition pr-12" />
-            <button type="button" id="toggle-pwd-btn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <p id="login-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center"></p>
-
-        <button type="submit" class="w-full py-3.5 rounded-xl bg-tealbrand-700 hover:bg-tealbrand-800 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-tealbrand-700/25 transition">
-          Sign In to Portal
-        </button>
-
-        <!-- Hint Box for Easy Testing -->
-        <div class="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-          <div class="font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-tealbrand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            Quick Login Accounts (Demo)
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-            <button type="button" onclick="quickFillLogin('admin','admin123')" class="text-left px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-tealbrand-500 transition">
-              <span class="font-bold text-tealbrand-700">Admin:</span> admin / admin123
-            </button>
-            <button type="button" onclick="quickFillLogin('raza','123')" class="text-left px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-tealbrand-500 transition">
-              <span class="font-bold text-slate-800">RAZA:</span> raza / 123
-            </button>
-            <button type="button" onclick="quickFillLogin('imambux','123')" class="text-left px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-tealbrand-500 transition">
-              <span class="font-bold text-slate-800">IMAM BUX:</span> imambux / 123
-            </button>
-            <button type="button" onclick="quickFillLogin('mansoor','123')" class="text-left px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-tealbrand-500 transition">
-              <span class="font-bold text-slate-800">MANSOOR:</span> mansoor / 123
-            </button>
-            <button type="button" onclick="quickFillLogin('office','123')" class="text-left px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-tealbrand-500 transition">
-              <span class="font-bold text-slate-800">OFFICE:</span> office / 123
-            </button>
-            <button type="button" onclick="quickFillLogin('faizan','123')" class="text-left px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-tealbrand-500 transition">
-              <span class="font-bold text-slate-800">FAIZAN1:</span> faizan / 123
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ===================== MAIN APP SHELL ===================== -->
-  <div id="app-container" class="app-shell hidden">
-    <!-- Sticky Top Header -->
-    <header class="sticky top-0 z-30 bg-tealbrand-700 text-white px-4 py-3 shadow-md">
-      <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-base font-extrabold tracking-tight truncate">Ufone Franchise Daharki</h1>
-            <span id="sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-tealbrand-100 shrink-0">
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span> Local
-            </span>
-          </div>
-          <p id="header-user-info" class="text-[11px] text-tealbrand-100 font-medium truncate">Logged in as Admin</p>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button onclick="openAddShopModal()" title="Add New Shop" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-          </button>
-          <button onclick="logout()" title="Logout" class="p-2 rounded-xl bg-red-500/85 hover:bg-red-600 transition flex items-center gap-1 text-xs font-bold px-2.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span class="hidden sm:inline">Logout</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Admin Broadcast Notice Bar -->
-      <div id="broadcast-bar" class="mt-2.5 px-3 py-2 rounded-xl bg-amber-400/20 border border-amber-300/35 text-amber-50 text-[11px] flex items-start justify-between gap-2">
-        <div class="flex items-start gap-1.5">
-          <svg class="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-          </svg>
-          <span id="broadcast-text" class="leading-snug font-medium">Today's target: Collect all pending udhaar before 5:00 PM.</span>
-        </div>
-        <button id="edit-broadcast-btn" onclick="openBroadcastModal()" class="hidden text-[10px] font-bold underline text-amber-200 hover:text-white shrink-0">Edit</button>
-      </div>
-    </header>
-
-    <!-- Main Dynamic Content Views -->
-    <main class="p-4 space-y-4">
-
-      <!-- ======== VIEW 1: DASHBOARD ======== -->
-      <section id="view-dashboard" class="space-y-4">
-        <!-- Quick Actions Row -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <button onclick="openAddShopModal()" class="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-tealbrand-700 text-white font-bold text-xs shadow-sm hover:bg-tealbrand-800 active:scale-[0.98] transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            Add New Shop
-          </button>
-          <button onclick="switchTab('retailers')" class="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-white border border-slate-200 text-slate-800 font-bold text-xs shadow-sm hover:bg-slate-50 active:scale-[0.98] transition">
-            <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            Give Load / Pay
-          </button>
-        </div>
-
-        <!-- Pending Udhaar Highlight Card -->
-        <div class="bg-gradient-to-br from-red-600 to-rose-700 rounded-2xl p-4 text-white shadow-lg shadow-red-600/20 relative overflow-hidden">
-          <div class="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10"></div>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-red-100">Total Pending Udhaar (Credit)</p>
-              <h2 id="stat-total-udhaar" class="text-3xl font-extrabold tracking-tight mt-1">Rs. 0</h2>
-            </div>
-            <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
-              <svg class="w-7 h-7 text-amber-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-          </div>
-          <div class="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between text-[11px] text-red-50">
-            <span id="stat-udhaar-shops">0 shops have pending balance</span>
-            <button onclick="filterRetailersByUdhaar()" class="font-bold underline text-white">View List →</button>
-          </div>
-        </div>
-
-        <!-- 2x2 Summary KPI Grid -->
-        <div class="grid grid-cols-2 gap-3">
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-            <p class="text-[11px] font-semibold text-slate-500">Total Retailers</p>
-            <p id="stat-total-retailers" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
-            <p id="stat-completed-profiles" class="text-[10px] font-medium text-tealbrand-700 mt-1">0 completed profiles</p>
-          </div>
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-            <p class="text-[11px] font-semibold text-slate-500">Today's Load Given</p>
-            <p id="stat-load-today" class="text-2xl font-extrabold text-amber-600 mt-1">Rs. 0</p>
-            <p id="stat-load-all" class="text-[10px] font-medium text-slate-500 mt-1">All-time: Rs. 0</p>
-          </div>
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-            <p class="text-[11px] font-semibold text-slate-500">Cash Received</p>
-            <p id="stat-cash-received" class="text-xl font-extrabold text-emerald-600 mt-1">Rs. 0</p>
-            <p class="text-[10px] font-medium text-slate-500 mt-1">Total Cash Recovery</p>
-          </div>
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
-            <p class="text-[11px] font-semibold text-slate-500">Bank / Digital Rec.</p>
-            <p id="stat-bank-received" class="text-xl font-extrabold text-blue-600 mt-1">Rs. 0</p>
-            <p class="text-[10px] font-medium text-slate-500 mt-1">Bank / EP / JazzCash</p>
-          </div>
-        </div>
-
-        <!-- Network Breakdown -->
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">Load Given by Network (All-Time)</h3>
-          <div class="space-y-2.5">
-            <div>
-              <div class="flex justify-between text-xs font-semibold mb-1">
-                <span class="text-amber-600">Ufone Load</span>
-                <span id="stat-ufone-load" class="text-slate-800">Rs. 0</span>
-              </div>
-              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div id="bar-ufone" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
-            <div>
-              <div class="flex justify-between text-xs font-semibold mb-1">
-                <span class="text-sky-600">Telenor Load</span>
-                <span id="stat-telenor-load" class="text-slate-800">Rs. 0</span>
-              </div>
-              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div id="bar-telenor" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Admin Only: RSO Performance Breakdown -->
-        <div id="admin-rso-breakdown" class="hidden bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">RSO Performance Breakdown</h3>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700">Admin View</span>
-          </div>
-          <div id="rso-performance-list" class="space-y-2.5"></div>
-        </div>
-      </section>
-
-      <!-- ======== VIEW 2: RETAILERS LIST ======== -->
-      <section id="view-retailers" class="hidden space-y-3">
-        <!-- Search & Import Bar -->
-        <div class="flex gap-2">
-          <div class="relative flex-1">
-            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input type="text" id="retailer-search" placeholder="Search phone, name, BVS, CNIC, address..."
-              class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-tealbrand-600 shadow-sm" />
-          </div>
-          <button onclick="openAddShopModal()" class="px-3 py-2.5 rounded-xl bg-tealbrand-700 text-white text-xs font-bold shadow-sm hover:bg-tealbrand-800 shrink-0">
-            + Shop
-          </button>
-        </div>
-
-        <!-- Admin RSO Filter Dropdown -->
-        <div id="admin-rso-filter-wrap" class="hidden flex items-center gap-2">
-          <label class="text-[11px] font-bold text-slate-500 shrink-0">Filter RSO:</label>
-          <select id="admin-rso-filter" class="flex-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-tealbrand-600">
-            <option value="ALL">All RSOs</option>
-            <option value="RAZA">RAZA</option>
-            <option value="IMAM BUX">IMAM BUX</option>
-            <option value="MANSOOR">MANSOOR</option>
-            <option value="OFFICE">OFFICE</option>
-            <option value="FAIZAN1">FAIZAN1</option>
-          </select>
-        </div>
-
-        <!-- Filter Pills -->
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          <button data-filter="all" class="filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-tealbrand-700 text-white shrink-0">All (<span id="count-all">0</span>)</button>
-          <button data-filter="udhaar" class="filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-red-600 shrink-0">Has Udhaar (<span id="count-udhaar">0</span>)</button>
-          <button data-filter="pending" class="filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-amber-600 shrink-0">Pending Profile (<span id="count-pending">0</span>)</button>
-          <button data-filter="completed" class="filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-emerald-700 shrink-0">Completed (<span id="count-completed">0</span>)</button>
-        </div>
-
-        <!-- Retailers List Container -->
-        <div id="retailers-list" class="space-y-2.5"></div>
-      </section>
-
-      <!-- ======== VIEW 3: LEDGER & REPORTS ======== -->
-      <section id="view-ledger" class="hidden space-y-4">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-slate-900">Transactions Ledger</h2>
-            <span id="ledger-count-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0 entries</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="exportRetailersCSV()" class="py-2 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition flex items-center justify-center gap-1.5">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-              Retailers CSV
-            </button>
-            <button onclick="exportTransactionsCSV()" class="py-2 px-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold hover:bg-blue-100 transition flex items-center justify-center gap-1.5">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-              Ledger CSV
-            </button>
-          </div>
-        </div>
-
-        <!-- Global Transactions Filter -->
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-          <button data-txfilter="all" class="txfilter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-tealbrand-700 text-white shrink-0">All</button>
-          <button data-txfilter="load" class="txfilter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-amber-600 shrink-0">Load Given</button>
-          <button data-txfilter="payment" class="txfilter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-emerald-700 shrink-0">Payments Rec.</button>
-        </div>
-
-        <div id="global-ledger-list" class="space-y-2"></div>
-      </section>
-
-      <!-- ======== VIEW 4: SYNC & SETTINGS ======== -->
-      <section id="view-settings" class="hidden space-y-4">
-        <!-- Import JSON/CSV Card -->
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-          <h3 class="text-sm font-extrabold text-slate-900">Import Existing Retailers</h3>
-          <p class="text-xs text-slate-500">Upload your existing JSON or CSV file to merge/load retailer records into this portal.</p>
-          <input type="file" id="import-file-input" accept=".json,.csv" class="hidden" onchange="handleImportFile(event)" />
-          <div class="flex gap-2">
-            <button onclick="document.getElementById('import-file-input').click()" class="flex-1 py-2.5 rounded-xl bg-tealbrand-700 text-white text-xs font-bold hover:bg-tealbrand-800 transition">
-              Upload JSON / CSV
-            </button>
-            <button onclick="resetDemoData()" class="py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">
-              Reset Demo
-            </button>
-          </div>
-        </div>
-
-        <!-- Supabase Cloud Sync Card -->
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-slate-900">Supabase Cloud Sync</h3>
-            <span id="settings-sync-status" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">Offline / Local</span>
-          </div>
-          <p class="text-xs text-slate-500">Connect your Supabase project for real-time multi-device cloud backup and RSO live sync.</p>
-          <div class="space-y-2.5">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">Supabase Project URL</label>
-              <input type="url" id="sb-url" placeholder="https://your-project.supabase.co"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-tealbrand-600" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">Supabase Anon Key</label>
-              <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-tealbrand-600" />
-            </div>
-            <div class="flex gap-2">
-              <button onclick="saveAndConnectSupabase()" class="flex-1 py-2.5 rounded-xl bg-tealbrand-700 text-white text-xs font-bold hover:bg-tealbrand-800 transition">
-                Save & Connect
-              </button>
-              <button onclick="syncNowWithSupabase()" class="py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
-                Sync Now
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- SQL Setup Code Card -->
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-slate-900">Updated SQL Setup</h3>
-            <button onclick="copySQLCode()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800 transition">
-              Copy SQL Code
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-500">Run this SQL in your Supabase SQL Editor to create both <code>retailers</code> and <code>transactions</code> tables with RLS policies.</p>
-          <pre id="sql-preview" class="text-[10px] bg-slate-900 text-emerald-300 p-3 rounded-xl overflow-x-auto max-h-40 leading-relaxed font-mono"></pre>
-        </div>
-      </section>
-    </main>
-
-    <!-- Fixed Bottom Navigation Bar -->
-    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] bg-white border-t border-slate-200 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
-      <div class="grid grid-cols-4 h-16">
-        <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-tealbrand-700 font-bold text-[10px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-          Dashboard
-        </button>
-        <button onclick="switchTab('retailers')" data-nav="retailers" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[10px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-          Retailers
-        </button>
-        <button onclick="switchTab('ledger')" data-nav="ledger" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[10px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-          Ledger
-        </button>
-        <button onclick="switchTab('settings')" data-nav="settings" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[10px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          Sync
-        </button>
-      </div>
-    </nav>
-  </div>
-
-  <!-- ===================== RETAILER DETAIL / ACTION MODAL ===================== -->
-  <div id="retailer-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end justify-center">
-    <div class="w-full max-w-[520px] bg-white rounded-t-3xl max-h-[92vh] flex flex-col overflow-hidden animate-slide-up">
-      <!-- Modal Header -->
-      <div class="bg-tealbrand-700 text-white px-4 py-3.5 flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <h3 id="modal-ret-name" class="text-base font-extrabold truncate">Shop Name</h3>
-          <p id="modal-ret-meta" class="text-xs text-tealbrand-100 mt-0.5 truncate">923312532633 • RAZA</p>
-        </div>
-        <button onclick="closeRetailerModal()" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 transition shrink-0">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <!-- Current Balance & Quick Comm Strip -->
-      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-        <div>
-          <p class="text-[10px] font-bold uppercase text-slate-500">Current Udhaar Balance</p>
-          <p id="modal-ret-balance" class="text-lg font-extrabold text-red-600">Rs. 0</p>
-        </div>
-        <div class="flex gap-1.5">
-          <a id="modal-wa-btn" href="#" target="_blank" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 hover:bg-emerald-700 transition">
-            WhatsApp
-          </a>
-          <a id="modal-call-btn" href="#" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold flex items-center gap-1 hover:bg-slate-900 transition">
-            Call
-          </a>
-        </div>
-      </div>
-
-      <!-- Modal Tabs -->
-      <div class="grid grid-cols-4 border-b border-slate-200 bg-white text-[11px] font-bold">
-        <button onclick="switchModalTab('load')" data-mtab="load" class="mtab-btn py-2.5 text-tealbrand-700 border-b-2 border-tealbrand-700">Give Load</button>
-        <button onclick="switchModalTab('pay')" data-mtab="pay" class="mtab-btn py-2.5 text-slate-500 border-b-2 border-transparent">Payment</button>
-        <button onclick="switchModalTab('history')" data-mtab="history" class="mtab-btn py-2.5 text-slate-500 border-b-2 border-transparent">History</button>
-        <button onclick="switchModalTab('profile')" data-mtab="profile" class="mtab-btn py-2.5 text-slate-500 border-b-2 border-transparent">Edit Profile</button>
-      </div>
-
-      <!-- Modal Body -->
-      <div class="p-4 overflow-y-auto flex-1 space-y-4">
-        <!-- Tab 1: Give Load -->
-        <form id="form-give-load" class="mtab-content space-y-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">Network</label>
-            <div class="grid grid-cols-2 gap-2">
-              <label class="cursor-pointer">
-                <input type="radio" name="loadNetwork" value="Ufone" checked class="peer hidden" />
-                <div class="py-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 font-bold text-xs transition">
-                  Ufone Load
-                </div>
-              </label>
-              <label class="cursor-pointer">
-                <input type="radio" name="loadNetwork" value="Telenor" class="peer hidden" />
-                <div class="py-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-sky-500 peer-checked:bg-sky-50 peer-checked:text-sky-700 font-bold text-xs transition">
-                  Telenor Load
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Amount (Rs.)</label>
-            <input type="number" id="load-amount" min="1" required placeholder="e.g. 5000"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold focus:outline-none focus:ring-2 focus:ring-tealbrand-600" />
-            <div class="flex gap-1.5 mt-1.5">
-              <button type="button" onclick="setAmount('load-amount', 1000)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">+1k</button>
-              <button type="button" onclick="setAmount('load-amount', 2000)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">+2k</button>
-              <button type="button" onclick="setAmount('load-amount', 5000)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">+5k</button>
-              <button type="button" onclick="setAmount('load-amount', 10000)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">+10k</button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">Payment Type</label>
-            <div class="grid grid-cols-2 gap-2">
-              <label class="cursor-pointer">
-                <input type="radio" name="loadPayType" value="Credit" checked class="peer hidden" />
-                <div class="py-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:text-red-700 font-bold text-xs transition">
-                  Udhaar (Credit)
-                </div>
-              </label>
-              <label class="cursor-pointer">
-                <input type="radio" name="loadPayType" value="Cash" class="peer hidden" />
-                <div class="py-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 font-bold text-xs transition">
-                  Cash (Paid)
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Note (Optional)</label>
-            <input type="text" id="load-note" placeholder="e.g. Morning load delivery"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-tealbrand-600" />
-          </div>
-
-          <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-md transition">
-            Save Load Entry
-          </button>
-        </form>
-
-        <!-- Tab 2: Receive Payment -->
-        <form id="form-receive-pay" class="mtab-content hidden space-y-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Amount Received (Rs.)</label>
-            <input type="number" id="pay-amount" min="1" required placeholder="e.g. 5000"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-            <div class="flex gap-1.5 mt-1.5">
-              <button type="button" onclick="fillFullBalance()" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-[11px] font-bold text-emerald-700 border border-emerald-200">Full Balance</button>
-              <button type="button" onclick="setAmount('pay-amount', 1000)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">+1k</button>
-              <button type="button" onclick="setAmount('pay-amount', 5000)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-700">+5k</button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Payment Method</label>
-            <select id="pay-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600">
-              <option value="Cash">Cash</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-              <option value="EasyPaisa-JazzCash">EasyPaisa / JazzCash</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Reference / Bank Name / Note</label>
-            <input type="text" id="pay-note" placeholder="e.g. HBL TID 123456 or Cash collected"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-          </div>
-
-          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition">
-            Save Payment Recovery
-          </button>
-        </form>
-
-        <!-- Tab 3: Ledger History -->
-        <div id="mtab-history" class="mtab-content hidden space-y-2">
-          <div id="retailer-history-list" class="space-y-2"></div>
-        </div>
-
-        <!-- Tab 4: Edit Profile -->
-        <form id="form-edit-profile" class="mtab-content hidden space-y-2.5">
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Shop / Owner Name</label>
-              <input type="text" id="ep-name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">CNIC</label>
-              <input type="text" id="ep-cnic" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Address</label>
-            <input type="text" id="ep-address" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">BVS User ID</label>
-              <input type="text" id="ep-bvs" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Telenor Number</label>
-              <input type="text" id="ep-telenor" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Telenor BVS IMEI</label>
-              <input type="text" id="ep-telenorImei" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Filled By</label>
-              <input type="text" id="ep-filledBy" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Uload Sale (Avg)</label>
-              <input type="number" id="ep-uloadSale" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Telenor Sale (Avg)</label>
-              <input type="number" id="ep-telenorSale" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-            </div>
-          </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-tealbrand-700 hover:bg-tealbrand-800 text-white font-bold text-xs shadow-sm transition mt-1">
-            Save Profile Changes
-          </button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================== ADD NEW SHOP MODAL ===================== -->
-  <div id="add-shop-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end justify-center">
-    <div class="w-full max-w-[520px] bg-white rounded-t-3xl p-5 animate-slide-up max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-extrabold text-slate-900">+ Add New Retailer Shop</h3>
-        <button onclick="closeAddShopModal()" class="p-1.5 rounded-xl bg-slate-100 text-slate-600">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <form id="form-add-shop" class="space-y-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">Shop / Owner Name *</label>
-          <input type="text" id="new-shop-name" required placeholder="e.g. Al-Madina Mobile" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold" />
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Retailer Phone *</label>
-            <input type="text" id="new-shop-phone" required placeholder="923312345678" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Assigned RSO *</label>
-            <select id="new-shop-so" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
-              <option value="RAZA">RAZA</option>
-              <option value="IMAM BUX">IMAM BUX</option>
-              <option value="MANSOOR">MANSOOR</option>
-              <option value="OFFICE">OFFICE</option>
-              <option value="FAIZAN1">FAIZAN1</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">CNIC</label>
-            <input type="text" id="new-shop-cnic" placeholder="45102-..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">BVS User ID</label>
-            <input type="text" id="new-shop-bvs" placeholder="BVS..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">Address / Market</label>
-          <input type="text" id="new-shop-address" placeholder="e.g. Station Road Daharki" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold" />
-        </div>
-        <button type="submit" class="w-full py-3 rounded-xl bg-tealbrand-700 hover:bg-tealbrand-800 text-white font-bold text-sm shadow-md transition">
-          Create Retailer Shop
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- ===================== ADMIN BROADCAST MODAL ===================== -->
-  <div id="broadcast-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-2xl p-5 shadow-xl animate-fade-in">
-      <h3 class="text-sm font-extrabold text-slate-900 mb-2">Update Admin Broadcast Notice</h3>
-      <p class="text-xs text-slate-500 mb-3">This message will appear at the top of the screen for all RSOs.</p>
-      <textarea id="broadcast-input" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-tealbrand-600"></textarea>
-      <div class="flex gap-2 mt-3">
-        <button onclick="closeBroadcastModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
-        <button onclick="saveBroadcastNotice()" class="flex-1 py-2.5 rounded-xl bg-tealbrand-700 text-white text-xs font-bold">Update Notice</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    /* =====================================================================
-       CONFIG & DEFAULT ACCOUNTS
-       ===================================================================== */
-    const ACCOUNTS = [
-      { username: 'admin', password: 'admin123', role: 'admin', name: 'Admin (Franchise Head)', so: 'ALL' },
-      { username: 'raza', password: '123', role: 'rso', name: 'RAZA (RSO)', so: 'RAZA' },
-      { username: 'imambux', password: '123', role: 'rso', name: 'IMAM BUX (RSO)', so: 'IMAM BUX' },
-      { username: 'mansoor', password: '123', role: 'rso', name: 'MANSOOR (RSO)', so: 'MANSOOR' },
-      { username: 'office', password: '123', role: 'rso', name: 'OFFICE (RSO)', so: 'OFFICE' },
-      { username: 'faizan', password: '123', role: 'rso', name: 'FAIZAN1 (RSO)', so: 'FAIZAN1' }
-    ];
-
-    const STORAGE_KEYS = {
-      RETAILERS: 'ufd_retailers_v1',
-      TXS: 'ufd_transactions_v1',
-      USER: 'ufd_current_user_v1',
-      BROADCAST: 'ufd_broadcast_v1',
-      SB_URL: 'ufd_sb_url_v1',
-      SB_KEY: 'ufd_sb_key_v1'
-    };
-
-    const SQL_SETUP_CODE = `-- Ufone Franchise Daharki: Supabase Schema
-CREATE TABLE IF NOT EXISTS public.retailers (
-  id TEXT PRIMARY KEY,
-  so TEXT NOT NULL,
+function copySupabaseSQL() {
+  const sql = `CREATE TABLE IF NOT EXISTS public.retailers (
+  id BIGINT PRIMARY KEY,
+  so TEXT,
   team TEXT,
-  retailer TEXT NOT NULL,
+  retailer TEXT,
   bvs TEXT,
   telenor TEXT,
-  "telenorImei" TEXT,
-  "uloadSale" NUMERIC DEFAULT 0,
-  "telenorSale" NUMERIC DEFAULT 0,
+  telenor_imei TEXT,
+  uload_sale TEXT,
+  telenor_sale TEXT,
   name TEXT,
   cnic TEXT,
   address TEXT,
-  "filledBy" TEXT,
-  balance NUMERIC DEFAULT 0,
-  updated_at TIMESTAMPTZ DEFAULT now()
+  filled_by TEXT,
+  balance NUMERIC(12,2) DEFAULT 0,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.transactions (
-  id TEXT PRIMARY KEY,
-  retailer_id TEXT REFERENCES public.retailers(id) ON DELETE CASCADE,
-  retailer_phone TEXT,
-  retailer_name TEXT,
-  so TEXT,
-  type TEXT NOT NULL, -- 'load' or 'payment'
-  network TEXT,       -- 'Ufone' or 'Telenor'
-  pay_type TEXT,      -- 'Credit', 'Cash', 'Bank Transfer', 'EasyPaisa-JazzCash'
-  amount NUMERIC NOT NULL,
-  note TEXT,
-  balance_after NUMERIC DEFAULT 0,
-  created_by TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
+  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  retailer_id BIGINT NOT NULL REFERENCES public.retailers(id) ON DELETE CASCADE,
+  so TEXT NOT NULL,
+  network TEXT NOT NULL,
+  tx_type TEXT NOT NULL,
+  amount NUMERIC(12,2) NOT NULL,
+  note TEXT DEFAULT '',
+  created_by TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 ALTER TABLE public.retailers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow public read/write retailers" ON public.retailers FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow public read/write transactions" ON public.transactions FOR ALL USING (true) WITH CHECK (true);`;
-
-    /* =====================================================================
-       STATE
-       ===================================================================== */
-    let currentUser = null;
-    let retailers = [];
-    let transactions = [];
-    let currentFilter = 'all';
-    let currentTxFilter = 'all';
-    let selectedRetailerId = null;
-    let supabaseClient = null;
-
-    /* =====================================================================
-       DEFAULT SAMPLE DATA (Realistic Daharki Franchise Retailers)
-       ===================================================================== */
-    function getDefaultRetailers() {
-      return [
-        { id: 'RET-1001', so: 'RAZA', team: 'Team A', retailer: '923312532633', bvs: 'BVS-7741', telenor: '923451122334', telenorImei: '358912041122', uloadSale: 15000, telenorSale: 8000, name: 'Al-Madina Mobile Shop', cnic: '45102-1234567-1', address: 'Station Road, Daharki', filledBy: 'RAZA', balance: 12500 },
-        { id: 'RET-1002', so: 'IMAM BUX', team: 'Team A', retailer: '923362374832', bvs: 'BVS-8820', telenor: '923462233445', telenorImei: '358912049988', uloadSale: 22000, telenorSale: 12000, name: 'Sindh Telecom', cnic: '45102-7654321-3', address: 'Main Bazar, Daharki', filledBy: 'IMAM BUX', balance: 8000 },
-        { id: 'RET-1003', so: 'MANSOOR', team: 'Team B', retailer: '923327846357', bvs: '', telenor: '', telenorImei: '', uloadSale: 0, telenorSale: 0, name: 'Bismillah Easy Load', cnic: '', address: 'Ghotki Road, Daharki', filledBy: '', balance: 4500 },
-        { id: 'RET-1004', so: 'OFFICE', team: 'HQ', retailer: '923353265745', bvs: 'BVS-1102', telenor: '923459988776', telenorImei: '358912045544', uloadSale: 35000, telenorSale: 18000, name: 'Franchise Walk-in Counter', cnic: '45102-5556667-9', address: 'Ufone Franchise, Daharki', filledBy: 'OFFICE', balance: 0 },
-        { id: 'RET-1005', so: 'FAIZAN1', team: 'Team B', retailer: '923323936827', bvs: 'BVS-3391', telenor: '923457766554', telenorImei: '358912043322', uloadSale: 12000, telenorSale: 6000, name: 'Qadri Communication', cnic: '45102-8889990-1', address: 'Grain Market, Daharki', filledBy: 'FAIZAN1', balance: 15000 },
-        { id: 'RET-1006', so: 'RAZA', team: 'Team A', retailer: '923350000515', bvs: '', telenor: '', telenorImei: '', uloadSale: 5000, telenorSale: 2000, name: 'Ali Raza Shop', cnic: '', address: 'Khadhar Road, Daharki', filledBy: '', balance: 3000 }
-      ];
-    }
-
-    function getDefaultTransactions() {
-      const today = new Date().toISOString();
-      return [
-        { id: 'TX-101', retailer_id: 'RET-1001', retailer_phone: '923312532633', retailer_name: 'Al-Madina Mobile Shop', so: 'RAZA', type: 'load', network: 'Ufone', pay_type: 'Credit', amount: 15000, note: 'Morning load', balance_after: 15000, created_by: 'RAZA', created_at: today },
-        { id: 'TX-102', retailer_id: 'RET-1001', retailer_phone: '923312532633', retailer_name: 'Al-Madina Mobile Shop', so: 'RAZA', type: 'payment', network: '-', pay_type: 'Cash', amount: 2500, note: 'Partial cash recovery', balance_after: 12500, created_by: 'RAZA', created_at: today },
-        { id: 'TX-103', retailer_id: 'RET-1002', retailer_phone: '923362374832', retailer_name: 'Sindh Telecom', so: 'IMAM BUX', type: 'load', network: 'Telenor', pay_type: 'Credit', amount: 10000, note: 'Telenor balance', balance_after: 10000, created_by: 'IMAM BUX', created_at: today },
-        { id: 'TX-104', retailer_id: 'RET-1002', retailer_phone: '923362374832', retailer_name: 'Sindh Telecom', so: 'IMAM BUX', type: 'payment', network: '-', pay_type: 'Bank Transfer', amount: 2000, note: 'HBL Online', balance_after: 8000, created_by: 'IMAM BUX', created_at: today },
-        { id: 'TX-105', retailer_id: 'RET-1005', retailer_phone: '923323936827', retailer_name: 'Qadri Communication', so: 'FAIZAN1', type: 'load', network: 'Ufone', pay_type: 'Credit', amount: 15000, note: 'Bulk Uload', balance_after: 15000, created_by: 'FAIZAN1', created_at: today }
-      ];
-    }
-
-    /* =====================================================================
-       STORAGE & INIT
-       ===================================================================== */
-    function loadLocalData() {
-      try {
-        const savedR = localStorage.getItem(STORAGE_KEYS.RETAILERS);
-        const savedT = localStorage.getItem(STORAGE_KEYS.TXS);
-        retailers = savedR ? JSON.parse(savedR) : getDefaultRetailers();
-        transactions = savedT ? JSON.parse(savedT) : getDefaultTransactions();
-        if (!savedR) localStorage.setItem(STORAGE_KEYS.RETAILERS, JSON.stringify(retailers));
-        if (!savedT) localStorage.setItem(STORAGE_KEYS.TXS, JSON.stringify(transactions));
-      } catch (e) {
-        retailers = getDefaultRetailers();
-        transactions = getDefaultTransactions();
-      }
-      const notice = localStorage.getItem(STORAGE_KEYS.BROADCAST);
-      if (notice) document.getElementById('broadcast-text').textContent = notice;
-
-      const sbUrl = localStorage.getItem(STORAGE_KEYS.SB_URL) || '';
-      const sbKey = localStorage.getItem(STORAGE_KEYS.SB_KEY) || '';
-      document.getElementById('sb-url').value = sbUrl;
-      document.getElementById('sb-key').value = sbKey;
-      document.getElementById('sql-preview').textContent = SQL_SETUP_CODE;
-
-      if (sbUrl && sbKey) {
-        initSupabaseClient(sbUrl, sbKey, false);
-      }
-    }
-
-    function persistData() {
-      localStorage.setItem(STORAGE_KEYS.RETAILERS, JSON.stringify(retailers));
-      localStorage.setItem(STORAGE_KEYS.TXS, JSON.stringify(transactions));
-    }
-
-    /* =====================================================================
-       TOAST HELPER
-       ===================================================================== */
-    function showToast(msg, type = 'success') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const colors = {
-        success: 'bg-emerald-700 text-white',
-        error: 'bg-red-600 text-white',
-        info: 'bg-slate-900 text-white'
-      };
-      el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-center animate-fade-in`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s';
-        setTimeout(() => el.remove(), 250);
-      }, 2400);
-    }
-
-    /* =====================================================================
-       AUTHENTICATION
-       ===================================================================== */
-    function quickFillLogin(u, p) {
-      document.getElementById('login-username').value = u;
-      document.getElementById('login-password').value = p;
-    }
-
-    document.getElementById('toggle-pwd-btn').addEventListener('click', () => {
-      const inp = document.getElementById('login-password');
-      inp.type = inp.type === 'password' ? 'text' : 'password';
-    });
-
-    document.getElementById('login-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const u = document.getElementById('login-username').value.trim().toLowerCase();
-      const p = document.getElementById('login-password').value.trim();
-      const errEl = document.getElementById('login-error');
-      const matched = ACCOUNTS.find(a => a.username === u && a.password === p);
-      if (!matched) {
-        errEl.textContent = 'Invalid username or password. Please check the hint box below.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      errEl.classList.add('hidden');
-      currentUser = matched;
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
-      enterApp();
-      showToast(`Welcome, ${currentUser.name}!`, 'success');
-    });
-
-    function logout() {
-      currentUser = null;
-      localStorage.removeItem(STORAGE_KEYS.USER);
-      document.getElementById('app-container').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
-      document.getElementById('login-password').value = '';
-    }
-
-    function enterApp() {
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('app-container').classList.remove('hidden');
-      document.getElementById('header-user-info').textContent = `Logged in as ${currentUser.name}`;
-
-      const isAdmin = currentUser.role === 'admin';
-      document.getElementById('admin-rso-breakdown').classList.toggle('hidden', !isAdmin);
-      document.getElementById('admin-rso-filter-wrap').classList.toggle('hidden', !isAdmin);
-      document.getElementById('edit-broadcast-btn').classList.toggle('hidden', !isAdmin);
-
-      // Default RSO selection in Add Shop modal
-      const soSelect = document.getElementById('new-shop-so');
-      if (!isAdmin) {
-        soSelect.value = currentUser.so;
-        soSelect.disabled = true;
-      } else {
-        soSelect.disabled = false;
-      }
-
-      switchTab('dashboard');
-      renderAll();
-    }
-
-    /* =====================================================================
-       ROLE-SCOPED DATA HELPERS
-       ===================================================================== */
-    function getScopedRetailers() {
-      if (!currentUser) return [];
-      if (currentUser.role === 'admin') return retailers;
-      return retailers.filter(r => r.so === currentUser.so);
-    }
-
-    function getScopedTransactions() {
-      if (!currentUser) return [];
-      if (currentUser.role === 'admin') return transactions;
-      return transactions.filter(t => t.so === currentUser.so);
-    }
-
-    function fmtRs(num) {
-      const n = Number(num || 0);
-      return 'Rs. ' + n.toLocaleString('en-PK');
-    }
-
-    function isProfileComplete(r) {
-      return !!(r.name && r.bvs && r.cnic && r.address);
-    }
-
-    /* =====================================================================
-       RENDERING
-       ===================================================================== */
-    function renderAll() {
-      renderDashboard();
-      renderRetailersList();
-      renderGlobalLedger();
-    }
-
-    function renderDashboard() {
-      const scopedR = getScopedRetailers();
-      const scopedT = getScopedTransactions();
-
-      const totalUdhaar = scopedR.reduce((s, r) => s + Number(r.balance || 0), 0);
-      const udhaarShops = scopedR.filter(r => Number(r.balance || 0) > 0).length;
-      const completedCount = scopedR.filter(isProfileComplete).length;
-
-      const todayStr = new Date().toISOString().slice(0, 10);
-      let loadToday = 0, loadAll = 0, ufoneLoad = 0, telenorLoad = 0;
-      let cashRec = 0, bankRec = 0;
-
-      scopedT.forEach(t => {
-        const amt = Number(t.amount || 0);
-        if (t.type === 'load') {
-          loadAll += amt;
-          if ((t.created_at || '').slice(0, 10) === todayStr) loadToday += amt;
-          if (t.network === 'Ufone') ufoneLoad += amt;
-          if (t.network === 'Telenor') telenorLoad += amt;
-        } else if (t.type === 'payment') {
-          if (t.pay_type === 'Cash') cashRec += amt;
-          else bankRec += amt;
-        }
-      });
-
-      document.getElementById('stat-total-udhaar').textContent = fmtRs(totalUdhaar);
-      document.getElementById('stat-udhaar-shops').textContent = `${udhaarShops} shops have pending balance`;
-      document.getElementById('stat-total-retailers').textContent = scopedR.length;
-      document.getElementById('stat-completed-profiles').textContent = `${completedCount} completed profiles`;
-      document.getElementById('stat-load-today').textContent = fmtRs(loadToday);
-      document.getElementById('stat-load-all').textContent = `All-time: ${fmtRs(loadAll)}`;
-      document.getElementById('stat-cash-received').textContent = fmtRs(cashRec);
-      document.getElementById('stat-bank-received').textContent = fmtRs(bankRec);
-
-      document.getElementById('stat-ufone-load').textContent = fmtRs(ufoneLoad);
-      document.getElementById('stat-telenor-load').textContent = fmtRs(telenorLoad);
-      const netTotal = ufoneLoad + telenorLoad || 1;
-      document.getElementById('bar-ufone').style.width = `${Math.round((ufoneLoad / netTotal) * 100)}%`;
-      document.getElementById('bar-telenor').style.width = `${Math.round((telenorLoad / netTotal) * 100)}%`;
-
-      // Admin RSO Breakdown
-      if (currentUser && currentUser.role === 'admin') {
-        const rsos = ['RAZA', 'IMAM BUX', 'MANSOOR', 'OFFICE', 'FAIZAN1'];
-        const listEl = document.getElementById('rso-performance-list');
-        listEl.innerHTML = rsos.map(so => {
-          const rsoR = retailers.filter(r => r.so === so);
-          const rsoT = transactions.filter(t => t.so === so);
-          const soUdhaar = rsoR.reduce((s, r) => s + Number(r.balance || 0), 0);
-          const soLoad = rsoT.filter(t => t.type === 'load').reduce((s, t) => s + Number(t.amount || 0), 0);
-          const soRec = rsoT.filter(t => t.type === 'payment').reduce((s, t) => s + Number(t.amount || 0), 0);
-          return `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-              <div>
-                <div class="text-xs font-extrabold text-slate-900">${so}</div>
-                <div class="text-[10px] text-slate-500 font-medium">${rsoR.length} shops • Load: ${fmtRs(soLoad)} • Rec: ${fmtRs(soRec)}</div>
-              </div>
-              <div class="text-right">
-                <div class="text-[10px] font-bold text-slate-400 uppercase">Udhaar</div>
-                <div class="text-xs font-extrabold ${soUdhaar > 0 ? 'text-red-600' : 'text-emerald-600'}">${fmtRs(soUdhaar)}</div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    function renderRetailersList() {
-      let list = getScopedRetailers();
-      const query = (document.getElementById('retailer-search').value || '').trim().toLowerCase();
-      const adminSoFilter = document.getElementById('admin-rso-filter').value;
-
-      if (currentUser && currentUser.role === 'admin' && adminSoFilter !== 'ALL') {
-        list = list.filter(r => r.so === adminSoFilter);
-      }
-
-      // Counts for pills
-      document.getElementById('count-all').textContent = list.length;
-      document.getElementById('count-udhaar').textContent = list.filter(r => Number(r.balance || 0) > 0).length;
-      document.getElementById('count-pending').textContent = list.filter(r => !isProfileComplete(r)).length;
-      document.getElementById('count-completed').textContent = list.filter(isProfileComplete).length;
-
-      // Apply pill filter
-      if (currentFilter === 'udhaar') list = list.filter(r => Number(r.balance || 0) > 0);
-      else if (currentFilter === 'pending') list = list.filter(r => !isProfileComplete(r));
-      else if (currentFilter === 'completed') list = list.filter(isProfileComplete);
-
-      // Apply search query
-      if (query) {
-        list = list.filter(r =>
-          (r.retailer || '').toLowerCase().includes(query) ||
-          (r.name || '').toLowerCase().includes(query) ||
-          (r.bvs || '').toLowerCase().includes(query) ||
-          (r.cnic || '').toLowerCase().includes(query) ||
-          (r.address || '').toLowerCase().includes(query) ||
-          (r.so || '').toLowerCase().includes(query)
-        );
-      }
-
-      const container = document.getElementById('retailers-list');
-      if (list.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-xs text-slate-500 font-medium">No retailers found matching your filter.</div>`;
-        return;
-      }
-
-      container.innerHTML = list.map(r => {
-        const bal = Number(r.balance || 0);
-        const complete = isProfileComplete(r);
-        const waMsg = encodeURIComponent(buildWhatsAppMessage(r));
-        const waUrl = `https://wa.me/${cleanPhone(r.retailer)}?text=${waMsg}`;
-        return `
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm hover:border-tealbrand-400 transition">
-            <div class="flex items-start justify-between gap-2 cursor-pointer" onclick="openRetailerModal('${r.id}')">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <h3 class="text-sm font-extrabold text-slate-900 truncate">${r.name || 'Unnamed Shop'}</h3>
-                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold ${complete ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'} shrink-0">${complete ? 'Complete' : 'Pending'}</span>
-                </div>
-                <p class="text-[11px] font-semibold text-slate-500 mt-0.5">${r.retailer} • <span class="text-tealbrand-700">${r.so}</span></p>
-                <p class="text-[10px] text-slate-400 truncate mt-0.5">${r.address || 'No address added'}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <div class="text-[9px] font-bold uppercase text-slate-400">Udhaar</div>
-                <div class="text-sm font-extrabold ${bal > 0 ? 'text-red-600' : 'text-emerald-600'}">${fmtRs(bal)}</div>
-              </div>
-            </div>
-            <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center gap-1.5">
-              <button onclick="openRetailerModal('${r.id}', 'load')" class="flex-1 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold border border-amber-200 hover:bg-amber-100">Give Load</button>
-              <button onclick="openRetailerModal('${r.id}', 'pay')" class="flex-1 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200 hover:bg-emerald-100">Payment</button>
-              <a href="${waUrl}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700">WA</a>
-              <a href="tel:${cleanPhone(r.retailer)}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold hover:bg-slate-900">Call</a>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderGlobalLedger() {
-      let txs = [...getScopedTransactions()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      if (currentTxFilter !== 'all') {
-        txs = txs.filter(t => t.type === currentTxFilter);
-      }
-      document.getElementById('ledger-count-badge').textContent = `${txs.length} entries`;
-
-      const container = document.getElementById('global-ledger-list');
-      if (txs.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-xs text-slate-500 font-medium">No transactions recorded yet.</div>`;
-        return;
-      }
-
-      container.innerHTML = txs.map(t => {
-        const isLoad = t.type === 'load';
-        const dt = new Date(t.created_at).toLocaleString('en-PK', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-        return `
-          <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${isLoad ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
-                  ${isLoad ? (t.network + ' Load') : 'Payment'}
-                </span>
-                <span class="text-xs font-bold text-slate-800 truncate">${t.retailer_name || t.retailer_phone}</span>
-              </div>
-              <p class="text-[10px] text-slate-500 mt-0.5">${dt} • ${t.pay_type} • ${t.so}</p>
-              ${t.note ? `<p class="text-[10px] text-slate-400 italic truncate">${t.note}</p>` : ''}
-            </div>
-            <div class="text-right shrink-0">
-              <div class="text-sm font-extrabold ${isLoad ? 'text-amber-600' : 'text-emerald-600'}">${isLoad ? '+' : '-'}${fmtRs(t.amount)}</div>
-              <div class="text-[9px] font-semibold text-slate-400">Bal: ${fmtRs(t.balance_after)}</div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    /* =====================================================================
-       NAVIGATION & FILTERS
-       ===================================================================== */
-    function switchTab(tab) {
-      ['dashboard', 'retailers', 'ledger', 'settings'].forEach(id => {
-        document.getElementById(`view-${id}`).classList.toggle('hidden', id !== tab);
-      });
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        const active = btn.dataset.nav === tab;
-        btn.classList.toggle('text-tealbrand-700', active);
-        btn.classList.toggle('font-bold', active);
-        btn.classList.toggle('text-slate-400', !active);
-        btn.classList.toggle('font-semibold', !active);
-      });
-      if (tab === 'dashboard') renderDashboard();
-      if (tab === 'retailers') renderRetailersList();
-      if (tab === 'ledger') renderGlobalLedger();
-    }
-
-    function filterRetailersByUdhaar() {
-      currentFilter = 'udhaar';
-      updateFilterPills();
-      switchTab('retailers');
-    }
-
-    function updateFilterPills() {
-      document.querySelectorAll('.filter-pill').forEach(btn => {
-        const active = btn.dataset.filter === currentFilter;
-        btn.className = active
-          ? 'filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-tealbrand-700 text-white shrink-0'
-          : 'filter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0';
-      });
-    }
-
-    document.querySelectorAll('.filter-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentFilter = btn.dataset.filter;
-        updateFilterPills();
-        renderRetailersList();
-      });
-    });
-
-    document.querySelectorAll('.txfilter-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentTxFilter = btn.dataset.txfilter;
-        document.querySelectorAll('.txfilter-pill').forEach(b => {
-          const active = b.dataset.txfilter === currentTxFilter;
-          b.className = active
-            ? 'txfilter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-tealbrand-700 text-white shrink-0'
-            : 'txfilter-pill px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0';
-        });
-        renderGlobalLedger();
-      });
-    });
-
-    document.getElementById('retailer-search').addEventListener('input', renderRetailersList);
-    document.getElementById('admin-rso-filter').addEventListener('change', renderRetailersList);
-
-    /* =====================================================================
-       WHATSAPP & PHONE HELPERS
-       ===================================================================== */
-    function cleanPhone(p) {
-      return String(p || '').replace(/[^0-9]/g, '');
-    }
-
-    function buildWhatsAppMessage(r) {
-      const latest = transactions
-        .filter(t => t.retailer_id === r.id)
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-      let msg = `*Ufone Franchise Daharki*\nShop: ${r.name || r.retailer}\nNumber: ${r.retailer}\n`;
-      if (latest) {
-        if (latest.type === 'load') {
-          msg += `\nLatest Entry: *${latest.network} Load* ${fmtRs(latest.amount)} (${latest.pay_type})\n`;
-        } else {
-          msg += `\nLatest Entry: *Payment Received* ${fmtRs(latest.amount)} (${latest.pay_type})\n`;
-        }
-      }
-      msg += `\n*Current Remaining Udhaar Balance: ${fmtRs(r.balance || 0)}*\nThank you for your business!`;
-      return msg;
-    }
-
-    /* =====================================================================
-       RETAILER MODAL & LEDGER ACTIONS
-       ===================================================================== */
-    function openRetailerModal(id, tab = 'load') {
-      selectedRetailerId = id;
-      const r = retailers.find(x => x.id === id);
-      if (!r) return;
-
-      document.getElementById('modal-ret-name').textContent = r.name || 'Unnamed Shop';
-      document.getElementById('modal-ret-meta').textContent = `${r.retailer} • ${r.so}`;
-      document.getElementById('modal-ret-balance').textContent = fmtRs(r.balance || 0);
-      document.getElementById('modal-wa-btn').href = `https://wa.me/${cleanPhone(r.retailer)}?text=${encodeURIComponent(buildWhatsAppMessage(r))}`;
-      document.getElementById('modal-call-btn').href = `tel:${cleanPhone(r.retailer)}`;
-
-      // Populate Edit Profile fields
-      document.getElementById('ep-name').value = r.name || '';
-      document.getElementById('ep-cnic').value = r.cnic || '';
-      document.getElementById('ep-address').value = r.address || '';
-      document.getElementById('ep-bvs').value = r.bvs || '';
-      document.getElementById('ep-telenor').value = r.telenor || '';
-      document.getElementById('ep-telenorImei').value = r.telenorImei || '';
-      document.getElementById('ep-filledBy').value = r.filledBy || '';
-      document.getElementById('ep-uloadSale').value = r.uloadSale || 0;
-      document.getElementById('ep-telenorSale').value = r.telenorSale || 0;
-
-      renderRetailerHistory(id);
-      switchModalTab(tab);
-      document.getElementById('retailer-modal').classList.remove('hidden');
-    }
-
-    function closeRetailerModal() {
-      document.getElementById('retailer-modal').classList.add('hidden');
-      selectedRetailerId = null;
-    }
-
-    function switchModalTab(tab) {
-      document.querySelectorAll('.mtab-btn').forEach(btn => {
-        const active = btn.dataset.mtab === tab;
-        btn.classList.toggle('text-tealbrand-700', active);
-        btn.classList.toggle('border-tealbrand-700', active);
-        btn.classList.toggle('text-slate-500', !active);
-        btn.classList.toggle('border-transparent', !active);
-      });
-      document.getElementById('form-give-load').classList.toggle('hidden', tab !== 'load');
-      document.getElementById('form-receive-pay').classList.toggle('hidden', tab !== 'pay');
-      document.getElementById('mtab-history').classList.toggle('hidden', tab !== 'history');
-      document.getElementById('form-edit-profile').classList.toggle('hidden', tab !== 'profile');
-    }
-
-    function setAmount(inputId, val) {
-      const el = document.getElementById(inputId);
-      el.value = (Number(el.value || 0) + val);
-    }
-
-    function fillFullBalance() {
-      const r = retailers.find(x => x.id === selectedRetailerId);
-      if (r) document.getElementById('pay-amount').value = Math.max(0, Number(r.balance || 0));
-    }
-
-    function renderRetailerHistory(id) {
-      const txs = transactions.filter(t => t.retailer_id === id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      const el = document.getElementById('retailer-history-list');
-      if (txs.length === 0) {
-        el.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No ledger history for this shop yet.</div>`;
-        return;
-      }
-      el.innerHTML = txs.map(t => {
-        const isLoad = t.type === 'load';
-        const dt = new Date(t.created_at).toLocaleString('en-PK', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-        return `
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-bold ${isLoad ? 'text-amber-700' : 'text-emerald-700'}">
-                ${isLoad ? `${t.network} Load (${t.pay_type})` : `Payment (${t.pay_type})`}
-              </div>
-              <div class="text-[10px] text-slate-500">${dt} ${t.note ? '• ' + t.note : ''}</div>
-            </div>
-            <div class="text-right">
-              <div class="text-xs font-extrabold ${isLoad ? 'text-amber-600' : 'text-emerald-600'}">${isLoad ? '+' : '-'}${fmtRs(t.amount)}</div>
-              <div class="text-[10px] text-slate-400">Bal: ${fmtRs(t.balance_after)}</div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    // Give Load Submit
-    document.getElementById('form-give-load').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const r = retailers.find(x => x.id === selectedRetailerId);
-      if (!r) return;
-      const network = document.querySelector('input[name="loadNetwork"]:checked').value;
-      const payType = document.querySelector('input[name="loadPayType"]:checked').value;
-      const amount = Number(document.getElementById('load-amount').value);
-      const note = document.getElementById('load-note').value.trim();
-      if (!amount || amount <= 0) return;
-
-      if (payType === 'Credit') {
-        r.balance = Number(r.balance || 0) + amount;
-      }
-
-      const tx = {
-        id: 'TX-' + Date.now(),
-        retailer_id: r.id,
-        retailer_phone: r.retailer,
-        retailer_name: r.name,
-        so: r.so,
-        type: 'load',
-        network,
-        pay_type: payType,
-        amount,
-        note,
-        balance_after: Number(r.balance || 0),
-        created_by: currentUser.name,
-        created_at: new Date().toISOString()
-      };
-      transactions.push(tx);
-      persistData();
-      document.getElementById('form-give-load').reset();
-      openRetailerModal(r.id, 'history');
-      renderAll();
-      showToast(`${network} Load ${fmtRs(amount)} recorded!`, 'success');
-    });
-
-    // Receive Payment Submit
-    document.getElementById('form-receive-pay').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const r = retailers.find(x => x.id === selectedRetailerId);
-      if (!r) return;
-      const amount = Number(document.getElementById('pay-amount').value);
-      const method = document.getElementById('pay-method').value;
-      const note = document.getElementById('pay-note').value.trim();
-      if (!amount || amount <= 0) return;
-
-      r.balance = Math.max(0, Number(r.balance || 0) - amount);
-
-      const tx = {
-        id: 'TX-' + Date.now(),
-        retailer_id: r.id,
-        retailer_phone: r.retailer,
-        retailer_name: r.name,
-        so: r.so,
-        type: 'payment',
-        network: '-',
-        pay_type: method,
-        amount,
-        note,
-        balance_after: Number(r.balance || 0),
-        created_by: currentUser.name,
-        created_at: new Date().toISOString()
-      };
-      transactions.push(tx);
-      persistData();
-      document.getElementById('form-receive-pay').reset();
-      openRetailerModal(r.id, 'history');
-      renderAll();
-      showToast(`Payment ${fmtRs(amount)} received!`, 'success');
-    });
-
-    // Edit Profile Submit
-    document.getElementById('form-edit-profile').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const r = retailers.find(x => x.id === selectedRetailerId);
-      if (!r) return;
-      r.name = document.getElementById('ep-name').value.trim();
-      r.cnic = document.getElementById('ep-cnic').value.trim();
-      r.address = document.getElementById('ep-address').value.trim();
-      r.bvs = document.getElementById('ep-bvs').value.trim();
-      r.telenor = document.getElementById('ep-telenor').value.trim();
-      r.telenorImei = document.getElementById('ep-telenorImei').value.trim();
-      r.filledBy = document.getElementById('ep-filledBy').value.trim();
-      r.uloadSale = Number(document.getElementById('ep-uloadSale').value || 0);
-      r.telenorSale = Number(document.getElementById('ep-telenorSale').value || 0);
-      persistData();
-      renderAll();
-      openRetailerModal(r.id, 'profile');
-      showToast('Profile updated successfully!', 'success');
-    });
-
-    /* =====================================================================
-       ADD NEW SHOP MODAL
-       ===================================================================== */
-    function openAddShopModal() {
-      document.getElementById('add-shop-modal').classList.remove('hidden');
-    }
-    function closeAddShopModal() {
-      document.getElementById('add-shop-modal').classList.add('hidden');
-    }
-    document.getElementById('form-add-shop').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const newShop = {
-        id: 'RET-' + Date.now(),
-        so: currentUser.role === 'admin' ? document.getElementById('new-shop-so').value : currentUser.so,
-        team: 'Field',
-        retailer: document.getElementById('new-shop-phone').value.trim(),
-        bvs: document.getElementById('new-shop-bvs').value.trim(),
-        telenor: '',
-        telenorImei: '',
-        uloadSale: 0,
-        telenorSale: 0,
-        name: document.getElementById('new-shop-name').value.trim(),
-        cnic: document.getElementById('new-shop-cnic').value.trim(),
-        address: document.getElementById('new-shop-address').value.trim(),
-        filledBy: currentUser.name,
-        balance: 0
-      };
-      retailers.unshift(newShop);
-      persistData();
-      document.getElementById('form-add-shop').reset();
-      closeAddShopModal();
-      renderAll();
-      showToast('New retailer shop added!', 'success');
-    });
-
-    /* =====================================================================
-       BROADCAST NOTICE
-       ===================================================================== */
-    function openBroadcastModal() {
-      document.getElementById('broadcast-input').value = document.getElementById('broadcast-text').textContent;
-      document.getElementById('broadcast-modal').classList.remove('hidden');
-    }
-    function closeBroadcastModal() {
-      document.getElementById('broadcast-modal').classList.add('hidden');
-    }
-    function saveBroadcastNotice() {
-      const txt = document.getElementById('broadcast-input').value.trim();
-      if (txt) {
-        document.getElementById('broadcast-text').textContent = txt;
-        localStorage.setItem(STORAGE_KEYS.BROADCAST, txt);
-        showToast('Broadcast notice updated!', 'success');
-      }
-      closeBroadcastModal();
-    }
-
-    /* =====================================================================
-       IMPORT / EXPORT CSV & JSON
-       ===================================================================== */
-    function exportRetailersCSV() {
-      const list = getScopedRetailers();
-      const headers = ['id','so','team','retailer','bvs','telenor','telenorImei','uloadSale','telenorSale','name','cnic','address','filledBy','balance'];
-      const rows = [headers.join(',')];
-      list.forEach(r => {
-        rows.push(headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','));
-      });
-      downloadFile(rows.join('\n'), 'ufone_daharki_retailers.csv', 'text/csv');
-      showToast('Retailers CSV downloaded!', 'success');
-    }
-
-    function exportTransactionsCSV() {
-      const list = getScopedTransactions();
-      const headers = ['id','retailer_id','retailer_phone','retailer_name','so','type','network','pay_type','amount','note','balance_after','created_by','created_at'];
-      const rows = [headers.join(',')];
-      list.forEach(t => {
-        rows.push(headers.map(h => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(','));
-      });
-      downloadFile(rows.join('\n'), 'ufone_daharki_ledger.csv', 'text/csv');
-      showToast('Transactions Ledger CSV downloaded!', 'success');
-    }
-
-    function downloadFile(content, filename, type) {
-      const blob = new Blob([content], { type });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function handleImportFile(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const text = e.target.result;
-          let imported = [];
-          if (file.name.toLowerCase().endsWith('.json')) {
-            const parsed = JSON.parse(text);
-            imported = Array.isArray(parsed) ? parsed : [];
-          } else {
-            const lines = text.split(/\r?\n/).filter(l => l.trim());
-            const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim());
-            for (let i = 1; i < lines.length; i++) {
-              const vals = lines[i].split(',').map(v => v.replace(/^"|"$/g, '').trim());
-              const obj = {};
-              headers.forEach((h, idx) => obj[h] = vals[idx] || '');
-              if (obj.retailer || obj.name) {
-                obj.id = obj.id || ('RET-' + Date.now() + '-' + i);
-                obj.balance = Number(obj.balance || 0);
-                imported.push(obj);
-              }
-            }
-          }
-          if (imported.length > 0) {
-            const map = new Map(retailers.map(r => [r.id, r]));
-            imported.forEach(item => {
-              const id = item.id || ('RET-' + Math.random().toString(36).slice(2, 8));
-              map.set(id, { ...item, id, balance: Number(item.balance || 0) });
-            });
-            retailers = Array.from(map.values());
-            persistData();
-            renderAll();
-            showToast(`Imported ${imported.length} retailers!`, 'success');
-          } else {
-            showToast('No valid records found in file.', 'error');
-          }
-        } catch (err) {
-          showToast('Error reading file. Check format.', 'error');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function resetDemoData() {
-      retailers = getDefaultRetailers();
-      transactions = getDefaultTransactions();
-      persistData();
-      renderAll();
-      showToast('Demo data restored!', 'info');
-    }
-
-    /* =====================================================================
-       SUPABASE CLOUD SYNC
-       ===================================================================== */
-    function initSupabaseClient(url, key, notify = true) {
-      try {
-        if (window.supabase && url && key) {
-          supabaseClient = window.supabase.createClient(url, key);
-          setSyncBadge(true);
-          if (notify) showToast('Supabase client connected!', 'success');
-        }
-      } catch (e) {
-        setSyncBadge(false);
-        if (notify) showToast('Supabase connection error.', 'error');
-      }
-    }
-
-    function setSyncBadge(online) {
-      const badge = document.getElementById('sync-badge');
-      const status = document.getElementById('settings-sync-status');
-      if (online) {
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud`;
-        status.textContent = 'Connected';
-        status.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
-      } else {
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span> Local`;
-        status.textContent = 'Offline / Local';
-        status.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
-      }
-    }
-
-    function saveAndConnectSupabase() {
-      const url = document.getElementById('sb-url').value.trim();
-      const key = document.getElementById('sb-key').value.trim();
-      localStorage.setItem(STORAGE_KEYS.SB_URL, url);
-      localStorage.setItem(STORAGE_KEYS.SB_KEY, key);
-      if (!url || !key) {
-        supabaseClient = null;
-        setSyncBadge(false);
-        showToast('Switched to Offline / Local mode.', 'info');
-        return;
-      }
-      initSupabaseClient(url, key, true);
-    }
-
-    async function syncNowWithSupabase() {
-      if (!supabaseClient) {
-        showToast('Please enter Supabase URL & Key first.', 'error');
-        return;
-      }
-      try {
-        showToast('Syncing with Supabase...', 'info');
-        const { error: rErr } = await supabaseClient.from('retailers').upsert(retailers);
-        if (rErr) throw rErr;
-        if (transactions.length > 0) {
-          const { error: tErr } = await supabaseClient.from('transactions').upsert(transactions);
-          if (tErr) throw tErr;
-        }
-        showToast('Cloud sync complete!', 'success');
-      } catch (err) {
-        showToast('Sync failed: ' + (err.message || 'Check SQL tables'), 'error');
-      }
-    }
-
-    function copySQLCode() {
-      const ta = document.createElement('textarea');
-      ta.value = SQL_SETUP_CODE;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('SQL code copied to clipboard!', 'success');
-    }
-
-    /* =====================================================================
-       BOOT
-       ===================================================================== */
-    window.addEventListener('DOMContentLoaded', () => {
-      loadLocalData();
-      const savedUser = localStorage.getItem(STORAGE_KEYS.USER);
-      if (savedUser) {
-        try {
-          currentUser = JSON.parse(savedUser);
-          enterApp();
-        } catch (e) {
-          localStorage.removeItem(STORAGE_KEYS.USER);
-        }
-      }
-    });
-  </script>
+CREATE POLICY "Allow all retailers" ON public.retailers FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all transactions" ON public.transactions FOR ALL USING (true) WITH CHECK (true);`;
+  navigator.clipboard.writeText(sql).then(() => showToast('SQL Copied!'));
+}
+
+function exportCSV() {
+  const headers = ['ID', 'Team', 'SO', 'Retailer', 'BVS', 'Telenor', 'IMEI', 'Uload Sale', 'Telenor Sale', 'Name', 'CNIC', 'Address', 'Filled By', 'Udhaar Balance'];
+  const rows = [headers.join(',')];
+  records.forEach(r => {
+    rows.push([r.id, r.team, r.so, r.retailer, r.bvs, r.telenor, r.telenorImei||'', r.uloadSale||'', r.telenorSale||'', r.name, r.cnic, r.address, r.filledBy||'', r.balance||0]
+      .map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(','));
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+  a.download = 'ufone_daharki_shops.csv';
+  a.click();
+}
+
+function exportTransactionsCSV() {
+  const headers = ['Date', 'Retailer', 'Team', 'Network', 'Type', 'Amount', 'Note', 'By'];
+  const rows = [headers.join(',')];
+  transactions.forEach(t => {
+    rows.push([t.created_at, t.retailer, t.team, t.network, t.tx_type, t.amount, t.note||'', t.created_by||'']
+      .map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(','));
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+  a.download = 'ufone_daharki_ledger.csv';
+  a.click();
+}
+
+init();
+</script>
 </body>
 </html>
