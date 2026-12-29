@@ -3,24 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Retailer Data & Daily Serving Portal v3</title>
+<title>Retailer Data & Daily Serving Portal (v3)</title>
 <style>
   :root {
     --primary: #0f766e;
     --primary-dark: #115e59;
-    --telenor: #0284c7;
-    --telenor-dark: #0369a1;
+    --primary-light: #ccfbf1;
     --bg: #f1f5f9;
     --card: #ffffff;
     --text: #0f172a;
     --muted: #64748b;
     --border: #e2e8f0;
     --success: #16a34a;
+    --success-bg: #dcfce7;
     --warning: #d97706;
+    --warning-bg: #fef3c7;
     --danger: #dc2626;
-    --info: #2563eb;
+    --danger-bg: #fee2e2;
+    --telenor: #0284c7;
+    --telenor-dark: #0369a1;
   }
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  * {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     margin: 0;
     background: #cbd5e1;
@@ -36,205 +43,188 @@
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 0 25px rgba(0,0,0,0.15);
+    box-shadow: 0 0 30px rgba(15, 23, 42, 0.18);
     position: relative;
   }
 
-  /* LOGIN SCREEN */
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #ffffff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 200;
+    display: none;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    max-width: 90%;
+    text-align: center;
+  }
+
+  /* Login Screen */
   .login-screen {
-    width: 100%;
-    max-width: 480px;
     min-height: 100vh;
-    background: linear-gradient(160deg, var(--primary-dark), #0f172a);
     display: flex;
     flex-direction: column;
     justify-content: center;
-    align-items: center;
     padding: 24px 20px;
-    color: white;
+    background: linear-gradient(160deg, var(--primary) 0%, #0f172a 100%);
   }
   .login-card {
-    width: 100%;
-    background: white;
-    color: var(--text);
+    background: #ffffff;
     border-radius: 20px;
-    padding: 24px 20px;
-    box-shadow: 0 15px 35px rgba(0,0,0,0.25);
+    padding: 26px 22px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
   }
   .login-logo {
-    width: 56px;
-    height: 56px;
-    background: linear-gradient(135deg, var(--primary), var(--telenor));
-    border-radius: 16px;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 26px;
+    font-size: 24px;
     margin: 0 auto 12px;
-    color: white;
     box-shadow: 0 6px 14px rgba(15, 118, 110, 0.35);
   }
-  .login-card h2 {
-    text-align: center;
+  .login-card h1 {
     margin: 0 0 4px;
     font-size: 20px;
-    color: var(--primary-dark);
+    text-align: center;
+    color: var(--text);
   }
   .login-card p.sub {
-    text-align: center;
-    margin: 0 0 18px;
+    margin: 0 0 20px;
     font-size: 12px;
+    text-align: center;
     color: var(--muted);
   }
-  .login-error {
-    background: #fef2f2;
-    color: #b91c1c;
-    border: 1px solid #fecaca;
-    padding: 8px 10px;
-    border-radius: 10px;
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 12px;
-    display: none;
-    text-align: center;
-  }
-  .login-hint {
-    margin-top: 14px;
-    background: #f0fdfa;
-    border: 1px solid #ccfbf1;
-    color: #0f766e;
-    padding: 8px 10px;
-    border-radius: 10px;
-    font-size: 11px;
-    text-align: center;
-    line-height: 1.4;
-  }
 
-  /* HEADER */
+  /* Header */
   .header {
     background: linear-gradient(135deg, var(--primary), var(--primary-dark));
     color: white;
-    padding: 12px 14px 10px;
+    padding: 14px 14px 12px;
     position: sticky;
     top: 0;
-    z-index: 20;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-    transition: background 0.25s ease;
-  }
-  .header.telenor-mode {
-    background: linear-gradient(135deg, var(--telenor), var(--telenor-dark));
+    z-index: 30;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
   }
   .header-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
-    gap: 6px;
+    gap: 8px;
+    margin-bottom: 10px;
   }
-  .header-title-wrap {
+  .header-title {
     display: flex;
     flex-direction: column;
   }
   .header h1 {
     margin: 0;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.2;
   }
   .user-pill {
-    font-size: 10px;
+    font-size: 11px;
     opacity: 0.92;
-    font-weight: 600;
     margin-top: 2px;
   }
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    gap: 6px;
   }
   .icon-btn {
-    background: rgba(255,255,255,0.2);
+    background: rgba(255, 255, 255, 0.18);
     border: none;
     color: white;
-    padding: 5px 8px;
-    border-radius: 9px;
-    font-size: 10px;
+    border-radius: 10px;
+    padding: 6px 9px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    white-space: nowrap;
-  }
-  .icon-btn:hover { background: rgba(255,255,255,0.3); }
-  .sync-badge {
-    font-size: 10px;
-    background: rgba(255,255,255,0.2);
-    padding: 4px 7px;
-    border-radius: 10px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
+  }
+  .icon-btn:active { background: rgba(255, 255, 255, 0.3); }
+  .sync-badge {
+    font-size: 10px;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 4px 8px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     cursor: pointer;
+    font-weight: 600;
   }
   .dot {
-    width: 7px; height: 7px; border-radius: 50%; background: #4ade80;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
   }
   .dot.offline { background: #fbbf24; }
+
   .stats-bar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
     text-align: center;
-    margin-bottom: 8px;
   }
   .stat-box {
-    background: rgba(255,255,255,0.14);
-    padding: 5px 4px;
-    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    padding: 6px;
+    border-radius: 10px;
   }
-  .stat-val { font-size: 14px; font-weight: 700; }
-  .stat-lbl { font-size: 9px; opacity: 0.9; text-transform: uppercase; }
+  .stat-val { font-size: 16px; font-weight: 800; }
+  .stat-lbl { font-size: 10px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.3px; }
 
-  /* MODE TABS */
-  .mode-tabs {
+  /* Tabs */
+  .tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    background: rgba(0,0,0,0.16);
-    padding: 4px;
-    border-radius: 11px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 12px;
+    gap: 8px;
   }
-  .mode-tab {
-    border: none;
-    background: transparent;
-    color: rgba(255,255,255,0.85);
-    padding: 7px 6px;
-    border-radius: 8px;
-    font-size: 11px;
+  .tab-btn {
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    border-radius: 10px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.15s;
   }
-  .mode-tab.active {
-    background: white;
-    color: var(--primary-dark);
-    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  .tab-btn.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
   }
-  .header.telenor-mode .mode-tab.active {
-    color: var(--telenor-dark);
+  .tab-btn.active.telenor-tab {
+    background: var(--telenor);
+    border-color: var(--telenor);
   }
 
-  /* TOOLBAR */
+  /* Toolbar */
   .toolbar {
     padding: 10px 14px 6px;
     background: var(--bg);
-    position: sticky;
-    top: 145px;
-    z-index: 15;
-    border-bottom: 1px solid rgba(226,232,240,0.8);
   }
   .row-2 {
     display: flex;
@@ -243,33 +233,32 @@
   }
   input, select, textarea {
     width: 100%;
-    padding: 9px 11px;
+    padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    font-size: 13px;
-    background: white;
+    font-size: 14px;
+    background: #ffffff;
     color: var(--text);
   }
   input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
   }
   .filter-pills {
     display: flex;
     gap: 6px;
     overflow-x: auto;
     padding-bottom: 4px;
-    scrollbar-width: none;
+    align-items: center;
   }
-  .filter-pills::-webkit-scrollbar { display: none; }
   .pill {
     border: 1px solid var(--border);
-    background: white;
+    background: #ffffff;
     color: var(--muted);
-    padding: 5px 11px;
-    border-radius: 20px;
-    font-size: 11px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -279,57 +268,30 @@
     color: white;
     border-color: var(--primary);
   }
-  .pill.telenor-pill.active {
-    background: var(--telenor);
-    border-color: var(--telenor);
-  }
-  .pill.danger-pill.active {
-    background: var(--danger);
-    border-color: var(--danger);
+  .pill-fresh {
+    background: #0f766e;
+    color: white;
+    border-color: #0f766e;
+    margin-left: auto;
   }
 
-  /* TELENOR BANNER */
-  .telenor-summary-card {
-    background: linear-gradient(135deg, #e0f2fe, #bae6fd);
-    border: 1px solid #7dd3fc;
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  .telenor-summary-card .t-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: #0369a1;
-    text-transform: uppercase;
-  }
-  .telenor-summary-card .t-val {
-    font-size: 18px;
-    font-weight: 800;
-    color: #0c4a6e;
-  }
-
-  /* LIST & CARDS */
+  /* Cards List */
   .list-container {
-    padding: 8px 14px 88px;
+    padding: 8px 14px 92px;
     flex: 1;
   }
   .card {
     background: var(--card);
-    border-radius: 12px;
-    padding: 12px;
+    border-radius: 14px;
+    padding: 13px;
     margin-bottom: 10px;
     border: 1px solid var(--border);
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     cursor: pointer;
-    transition: transform 0.1s;
     border-left: 4px solid var(--warning);
+    transition: transform 0.1s;
   }
   .card.completed { border-left-color: var(--success); }
-  .card.out-of-stock { border-left-color: var(--danger); }
   .card.telenor-card { border-left-color: var(--telenor); }
   .card:active { transform: scale(0.99); }
   .card-top {
@@ -337,179 +299,140 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 6px;
-    gap: 4px;
-    flex-wrap: wrap;
   }
   .sr-badge {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--primary);
-    background: #ccfbf1;
-    padding: 2px 6px;
+    background: var(--primary-light);
+    padding: 2px 7px;
     border-radius: 6px;
   }
   .team-badge {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: #1e40af;
     background: #dbeafe;
-    padding: 2px 6px;
-    border-radius: 6px;
-  }
-  .telenor-badge {
-    font-size: 10px;
-    font-weight: 700;
-    color: #0369a1;
-    background: #e0f2fe;
-    padding: 2px 6px;
-    border-radius: 6px;
-  }
-  .active-badge {
-    font-size: 10px;
-    font-weight: 700;
-    color: #15803d;
-    background: #dcfce7;
-    padding: 2px 6px;
-    border-radius: 6px;
-  }
-  .oos-badge {
-    font-size: 10px;
-    font-weight: 700;
-    color: #b91c1c;
-    background: #fee2e2;
-    padding: 2px 6px;
+    padding: 2px 7px;
     border-radius: 6px;
   }
   .status-tag {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
     border-radius: 10px;
   }
-  .status-pending { background: #fef3c7; color: #b45309; }
-  .status-done { background: #dcfce7; color: #15803d; }
+  .status-pending { background: var(--warning-bg); color: #b45309; }
+  .status-done { background: var(--success-bg); color: #15803d; }
   .retailer-num {
     font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
     margin-bottom: 4px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
   }
   .meta-row {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-  }
-  .serving-preview {
-    margin-top: 7px;
-    padding: 6px 8px;
-    background: #f0fdfa;
-    border: 1px solid #ccfbf1;
-    border-radius: 8px;
-    font-size: 11px;
-    color: #0f766e;
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .telenor-preview {
-    margin-top: 7px;
-    padding: 6px 8px;
-    background: #f0f9ff;
-    border: 1px solid #bae6fd;
-    border-radius: 8px;
-    font-size: 11px;
-    color: #0369a1;
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .stock-chips {
-    margin-top: 6px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .chip {
-    font-size: 10px;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
-    padding: 2px 6px;
-    border-radius: 6px;
-    color: #334155;
-    font-weight: 600;
+    gap: 10px;
   }
   .filled-preview {
-    margin-top: 6px;
-    padding-top: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
     border-top: 1px dashed var(--border);
-    font-size: 11px;
+    font-size: 12px;
     color: #334155;
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
-  /* BOTTOM BAR */
+  /* Quick Entry Panel (Telenor Tab) */
+  .quick-panel {
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 14px;
+    padding: 14px;
+    margin: 10px 14px 4px;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.08);
+  }
+  .quick-panel h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: var(--telenor-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .telenor-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 10px 14px 0;
+  }
+  .t-stat {
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    color: white;
+    padding: 10px 8px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  .t-stat .val { font-size: 15px; font-weight: 800; }
+  .t-stat .lbl { font-size: 10px; opacity: 0.9; text-transform: uppercase; }
+
+  /* Bottom Action Bar */
   .bottom-bar {
     position: fixed;
     bottom: 0;
     width: 100%;
     max-width: 480px;
-    background: white;
+    background: #ffffff;
     border-top: 1px solid var(--border);
-    padding: 9px 10px;
+    padding: 10px 12px;
     display: flex;
-    gap: 6px;
-    z-index: 20;
+    gap: 7px;
+    z-index: 30;
   }
   .btn {
     flex: 1;
-    padding: 10px 6px;
+    padding: 11px 10px;
     border: none;
     border-radius: 10px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    white-space: nowrap;
+    gap: 5px;
   }
+  .btn:active { opacity: 0.88; }
   .btn-primary { background: var(--primary); color: white; }
   .btn-telenor { background: var(--telenor); color: white; }
   .btn-secondary { background: #e2e8f0; color: var(--text); }
-  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
-  .btn-info { background: var(--info); color: white; }
-  .btn-danger { background: var(--danger); color: white; }
-  .btn-whatsapp { background: #16a34a; color: white; }
-  .btn-sm { padding: 6px 8px; font-size: 10px; border-radius: 8px; flex: initial; }
+  .btn-outline { background: #ffffff; border: 1px solid var(--border); color: var(--text); }
+  .btn-danger { background: var(--danger-bg); color: var(--danger); }
+  .btn-wa { background: #16a34a; color: white; }
 
-  /* MODALS */
+  /* Modals */
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.65);
+    background: rgba(15, 23, 42, 0.6);
     display: none;
     justify-content: center;
     align-items: flex-end;
-    z-index: 50;
+    z-index: 100;
   }
   .modal-backdrop.open { display: flex; }
   .modal {
     width: 100%;
     max-width: 480px;
-    background: white;
-    border-radius: 18px 18px 0 0;
-    padding: 16px;
+    background: #ffffff;
+    border-radius: 20px 20px 0 0;
+    padding: 18px;
     max-height: 92vh;
     overflow-y: auto;
-    animation: slideUp 0.2s ease-out;
+    animation: slideUp 0.18s ease-out;
   }
   @keyframes slideUp {
     from { transform: translateY(100%); }
@@ -519,259 +442,259 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
   }
   .modal-header h2 { margin: 0; font-size: 16px; }
   .close-btn {
     background: #f1f5f9;
     border: none;
-    width: 30px; height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     font-size: 18px;
     cursor: pointer;
+    color: var(--text);
   }
-  .section-box {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-    margin-bottom: 12px;
-  }
-  .section-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--primary-dark);
-    margin: 0 0 8px 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .form-group { margin-bottom: 9px; }
-  .form-group:last-child { margin-bottom: 0; }
+  .form-group { margin-bottom: 11px; }
   .form-group label {
     display: block;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    margin-bottom: 3px;
-  }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .readonly-box {
-    background: #f1f5f9;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    font-size: 13px;
-    font-weight: 600;
-    color: #334155;
-  }
-  .checkbox-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: white;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
-    cursor: pointer;
+    color: var(--muted);
+    margin-bottom: 4px;
   }
-  .checkbox-row input[type="checkbox"] {
-    width: 17px; height: 17px; margin: 0;
-  }
-  .admin-grid {
+  .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-bottom: 12px;
   }
-  .admin-stat {
+  .readonly-box {
     background: #f8fafc;
-    border: 1px solid var(--border);
+    padding: 9px 12px;
     border-radius: 10px;
-    padding: 10px;
-    text-align: center;
-  }
-  .admin-stat .val { font-size: 17px; font-weight: 800; color: var(--primary); }
-  .admin-stat .lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
-
-  /* PASSWORD LIST */
-  .rso-pw-row {
-    background: white;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 9px 10px;
-    margin-bottom: 7px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .rso-pw-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12px;
-  }
-  .pw-badge {
-    font-family: monospace;
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    padding: 2px 7px;
-    border-radius: 6px;
+    font-size: 14px;
     font-weight: 700;
-    color: #0f172a;
+    color: #334155;
   }
-  .rso-pw-actions {
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-
   .info-banner {
     background: #eff6ff;
     border: 1px solid #bfdbfe;
     color: #1e40af;
-    padding: 10px;
-    border-radius: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
     font-size: 12px;
     margin-bottom: 12px;
-    line-height: 1.4;
+    line-height: 1.45;
   }
-  .toast {
-    position: fixed;
-    top: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #0f172a;
-    color: white;
-    padding: 10px 18px;
-    border-radius: 20px;
-    font-size: 13px;
+  .msg-banner {
+    background: var(--danger-bg);
+    color: var(--danger);
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 12px;
     font-weight: 600;
-    z-index: 100;
+    margin-bottom: 10px;
     display: none;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-    white-space: nowrap;
   }
+  .rso-row {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .rso-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .rso-btns {
+    display: flex;
+    gap: 6px;
+  }
+  .rso-btns .btn {
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
 
 <div class="toast" id="toast">Saved!</div>
 
-<!-- LOGIN SCREEN -->
-<div class="login-screen" id="loginScreen">
-  <div class="login-card">
-    <div class="login-logo">📱</div>
-    <h2>Retailer & Serving Portal</h2>
-    <p class="sub">v3 • Role-Based Login & Telenor Load Sale</p>
-    <div class="login-error" id="loginError">Invalid username or password!</div>
-    <div class="form-group">
-      <label>Select User / RSO Account</label>
-      <select id="loginUser">
-        <option value="Admin">🛡️ Admin (Full Control)</option>
-        <option value="RAZA">👤 RAZA (RSO)</option>
-        <option value="IMAM BUX">👤 IMAM BUX (RSO)</option>
-        <option value="MANSOOR">👤 MANSOOR (RSO)</option>
-        <option value="OFFICE">👤 OFFICE</option>
-        <option value="FAIZAN1">👤 FAIZAN1 (RSO)</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Password</label>
-      <input type="password" id="loginPass" placeholder="Enter password (default: 12345)" onkeydown="if(event.key==='Enter') handleLogin()">
-    </div>
-    <button class="btn btn-primary" style="width:100%; padding:12px; font-size:14px; margin-top:8px;" onclick="handleLogin()">🔓 Login to Portal</button>
-    <div class="login-hint">
-      <b>Default Password:</b> <code>12345</code><br>
-      Login ke baad aap header se apna password change kar sakte hain. Admin sab RSOs ke passwords manage & WhatsApp forward kar sakte hain.
+<div class="app-shell">
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">📋</div>
+      <h1>Retailer Data &amp; Daily Serving Portal</h1>
+      <p class="sub">v3 • Role-Based Team Access &amp; Offline Sync</p>
+
+      <div id="loginError" class="msg-banner"></div>
+
+      <div class="form-group">
+        <label>Select Account / RSO Name</label>
+        <select id="loginUser">
+          <option value="Admin">👑 Admin (All Teams)</option>
+          <option value="RAZA">RAZA</option>
+          <option value="IMAM BUX">IMAM BUX</option>
+          <option value="MANSOOR">MANSOOR</option>
+          <option value="OFFICE">OFFICE</option>
+          <option value="FAIZAN1">FAIZAN1</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Password (default: 12345)</label>
+        <input type="password" id="loginPassword" placeholder="Enter your password" onkeydown="if(event.key==='Enter') doLogin()">
+      </div>
+      <button class="btn btn-primary" style="width:100%; padding:13px; font-size:14px; margin-top:6px;" onclick="doLogin()">
+        🔐 Login to Portal
+      </button>
     </div>
   </div>
-</div>
 
-<!-- MAIN APP SHELL -->
-<div class="app-shell" id="appShell" style="display:none;">
-  <div class="header" id="mainHeader">
-    <div class="header-top">
-      <div class="header-title-wrap">
-        <h1 id="headerTitle">📋 Retailer & Serving Portal</h1>
-        <span class="user-pill" id="loggedInUserLabel">👤 Admin</span>
-      </div>
-      <div class="header-actions">
-        <button class="icon-btn" id="adminHeaderBtn" onclick="openAdminModal()" style="display:none;">🛡️ Admin</button>
-        <button class="icon-btn" onclick="openChangePasswordModal()">🔑 Pass</button>
-        <div class="sync-badge" id="syncBadgeBtn" onclick="openSetupModal()">
-          <span class="dot" id="syncDot"></span>
-          <span id="syncText">Live</span>
+  <!-- MAIN APP VIEW -->
+  <div id="appView" class="hidden" style="display:flex; flex-direction:column; min-height:100vh;">
+    <div class="header">
+      <div class="header-top">
+        <div class="header-title">
+          <h1>📋 Retailer Portal (v3)</h1>
+          <span class="user-pill" id="loggedInLabel">Logged in as: Admin</span>
         </div>
-        <button class="icon-btn" style="background:rgba(220,38,38,0.75);" onclick="logout()">🚪</button>
+        <div class="header-actions">
+          <div class="sync-badge" onclick="openSetupModal()" title="Live Sync Setup">
+            <span class="dot offline" id="syncDot"></span>
+            <span id="syncText">Local Only</span>
+          </div>
+          <button class="icon-btn" onclick="openPasswordModal()" title="Change Password">🔑</button>
+          <button class="icon-btn" onclick="logout()" title="Logout">🚪</button>
+        </div>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-box">
+          <div class="stat-val" id="statTotal">0</div>
+          <div class="stat-lbl">Total</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statDone">0</div>
+          <div class="stat-lbl">Completed</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statPending">0</div>
+          <div class="stat-lbl">Pending</div>
+        </div>
       </div>
     </div>
 
-    <div class="stats-bar">
-      <div class="stat-box">
-        <div class="stat-val" id="statTotal">0</div>
-        <div class="stat-lbl">Total</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-val" id="statDailyActive">0</div>
-        <div class="stat-lbl">Daily Act</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-val" id="statMonthlyActive">0</div>
-        <div class="stat-lbl">Month Act</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-val" id="statOos">0</div>
-        <div class="stat-lbl">Out Stock</div>
-      </div>
+    <!-- Top Tab Switcher -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tabUfone" onclick="switchTab('ufone')">📱 All / Ufone Portal</button>
+      <button class="tab-btn telenor-tab" id="tabTelenor" onclick="switchTab('telenor')">💙 Telenor Load Sale</button>
     </div>
 
-    <!-- TOP MODE SWITCHER -->
-    <div class="mode-tabs">
-      <button class="mode-tab active" id="tabUfone" onclick="switchMode('ufone')">🟢 All / Ufone Portal</button>
-      <button class="mode-tab" id="tabTelenor" onclick="switchMode('telenor')">🔵 Telenor Load Sale</button>
-    </div>
-  </div>
+    <!-- TAB 1: ALL / UFONE PORTAL -->
+    <div id="ufoneSection">
+      <div class="toolbar">
+        <div class="row-2">
+          <input type="text" id="searchInput" placeholder="🔍 Search Retailer, BVS, Name, CNIC, Address..." oninput="renderList()">
+          <select id="workerSelect" style="max-width: 140px;" onchange="renderList()">
+            <option value="All">👥 All Teams</option>
+            <option value="RAZA">RAZA</option>
+            <option value="IMAM BUX">IMAM BUX</option>
+            <option value="MANSOOR">MANSOOR</option>
+            <option value="OFFICE">OFFICE</option>
+            <option value="FAIZAN1">FAIZAN1</option>
+          </select>
+        </div>
+        <div class="filter-pills">
+          <button class="pill active" onclick="setStatusFilter('all', this)">All</button>
+          <button class="pill" onclick="setStatusFilter('pending', this)">⏳ Pending</button>
+          <button class="pill" onclick="setStatusFilter('done', this)">✅ Completed</button>
+          <button class="pill pill-fresh" onclick="openFreshEntryModal()">+ New Fresh Entry</button>
+        </div>
+      </div>
 
-  <div class="toolbar">
-    <div class="row-2">
-      <input type="text" id="searchInput" placeholder="🔍 Search Retailer, BVS, Device ID, Name..." oninput="renderList()">
-      <select id="workerSelect" style="max-width: 135px;" onchange="changeWorker()">
-        <option value="All">👥 All</option>
-        <option value="RAZA">RAZA</option>
-        <option value="IMAM BUX">IMAM BUX</option>
-        <option value="MANSOOR">MANSOOR</option>
-        <option value="OFFICE">OFFICE</option>
-        <option value="FAIZAN1">FAIZAN1</option>
-      </select>
+      <div class="list-container" id="listContainer"></div>
     </div>
-    <div class="filter-pills" id="filterPills">
-      <button class="pill active" onclick="setStatusFilter('all', this)">All</button>
-      <button class="pill" onclick="setStatusFilter('daily_active', this)">🟢 Daily Active</button>
-      <button class="pill" onclick="setStatusFilter('monthly_active', this)">📅 Monthly Active</button>
-      <button class="pill danger-pill" onclick="setStatusFilter('out_of_stock', this)">⚠️ Out of Stock</button>
-      <button class="pill" onclick="setStatusFilter('pending', this)">⏳ Pending</button>
-      <button class="pill" onclick="setStatusFilter('done', this)">✅ Completed</button>
+
+    <!-- TAB 2: TELENOR LOAD SALE -->
+    <div id="telenorSection" class="hidden">
+      <div class="telenor-stats">
+        <div class="t-stat">
+          <div class="val" id="telStatCount">0</div>
+          <div class="lbl">Records</div>
+        </div>
+        <div class="t-stat">
+          <div class="val" id="telStatLoad">0</div>
+          <div class="lbl">Telenor Load</div>
+        </div>
+        <div class="t-stat">
+          <div class="val" id="telStatSale">0</div>
+          <div class="lbl">Load Sale</div>
+        </div>
+      </div>
+
+      <div class="quick-panel">
+        <h3>
+          <span>⚡ Quick Telenor Load Sale Entry</span>
+          <button class="btn btn-telenor" style="flex:0; padding:6px 10px; font-size:11px;" onclick="exportTelenorCSV()">📥 Telenor CSV</button>
+        </h3>
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Retailer Number</label>
+            <input type="tel" id="qTelRetailer" placeholder="e.g. 923350000515">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Team / RSO</label>
+            <select id="qTelTeam">
+              <option value="RAZA">RAZA</option>
+              <option value="IMAM BUX">IMAM BUX</option>
+              <option value="MANSOOR">MANSOOR</option>
+              <option value="OFFICE">OFFICE</option>
+              <option value="FAIZAN1">FAIZAN1</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Telenor Load (No./Amt)</label>
+            <input type="text" id="qTelLoad" placeholder="e.g. 5000">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label>Telenor Load Sale</label>
+            <input type="text" id="qTelSale" placeholder="e.g. 3200">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Telenor BVS IMEI</label>
+          <input type="text" id="qTelImei" placeholder="Optional IMEI">
+        </div>
+        <button class="btn btn-telenor" style="width:100%;" onclick="saveQuickTelenor()">💾 Save Telenor Entry</button>
+      </div>
+
+      <div class="toolbar" style="padding-bottom:2px;">
+        <input type="text" id="telenorSearchInput" placeholder="🔍 Search Telenor records..." oninput="renderTelenorList()">
+      </div>
+      <div class="list-container" id="telenorListContainer"></div>
     </div>
-  </div>
 
-  <div class="list-container" id="listContainer"></div>
-
-  <div class="bottom-bar" id="bottomBar">
-    <button class="btn btn-primary" onclick="openAddRetailerModal()">➕ New</button>
-    <button class="btn btn-info" id="bottomAccountsBtn" onclick="openAdminModal()" style="display:none;">📊 Admin</button>
-    <button class="btn btn-secondary" onclick="syncNow()">🔄 Sync</button>
-    <button class="btn btn-outline" id="bottomExportMain" onclick="exportCSV()">📥 Ufone CSV</button>
-    <button class="btn btn-telenor" id="bottomExportTelenor" onclick="exportTelenorCSV()">📥 Telenor CSV</button>
+    <!-- Bottom Bar -->
+    <div class="bottom-bar">
+      <button class="btn btn-outline" id="btnSettings" onclick="openAdminSettingsModal()">⚙️ Settings</button>
+      <button class="btn btn-secondary" onclick="syncNow()">🔄 Refresh</button>
+      <button class="btn btn-primary" id="btnExportMain" onclick="exportCSV()">📥 Export Excel</button>
+      <button class="btn btn-telenor hidden" id="btnExportTel" onclick="exportTelenorCSV()">📥 Telenor CSV</button>
+    </div>
   </div>
 </div>
 
-<!-- EDIT RECORD & DAILY SERVING MODAL -->
+<!-- EDIT RECORD MODAL -->
 <div class="modal-backdrop" id="editModal">
   <div class="modal">
     <div class="modal-header">
@@ -779,400 +702,221 @@
       <button class="close-btn" onclick="closeModal('editModal')">&times;</button>
     </div>
     <input type="hidden" id="editId">
-    <div class="grid-2" style="margin-bottom:10px;">
+    <div class="grid-2" style="margin-bottom:12px;">
       <div>
-        <label style="font-size:10px; color:var(--muted); font-weight:600;">SO NUMBER</label>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">SO NUMBER</label>
         <div class="readonly-box" id="viewSo"></div>
       </div>
       <div>
-        <label style="font-size:10px; color:var(--muted); font-weight:600;">RETAILER NUMBER</label>
+        <label style="font-size:11px; color:var(--muted); font-weight:600;">RETAILER NUMBER</label>
         <div class="readonly-box" id="viewRetailer"></div>
       </div>
     </div>
 
-    <!-- TELENOR QUICK LOAD SALE SECTION -->
-    <div class="section-box" style="background:#f0f9ff; border-color:#7dd3fc;">
-      <div class="section-title" style="color:#0369a1;">🔵 Telenor Load Sale (Alag Report)</div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Telenor Load / Balance</label>
-          <input type="text" id="inpTelenor" placeholder="e.g. 0345xxxxxxx or 500">
-        </div>
-        <div class="form-group">
-          <label>Telenor Load Sale (Rs.)</label>
-          <input type="number" id="inpTelenorSale" placeholder="e.g. 3000">
-        </div>
+    <div class="form-group">
+      <label>BVS User ID</label>
+      <input type="text" id="inpBvs" placeholder="e.g. UMFDHK0116">
+    </div>
+    <div class="form-group">
+      <label>TELENOR LOAD (Number / Amount)</label>
+      <input type="text" id="inpTelenor" placeholder="e.g. 0345xxxxxxx or 5000">
+    </div>
+    <div class="form-group">
+      <label>Telenor BVS IMEI</label>
+      <input type="text" id="inpTelenorImei" placeholder="Enter Telenor BVS IMEI">
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Uload Sale</label>
+        <input type="text" id="inpUloadSale" placeholder="e.g. 5000">
       </div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Telenor User ID</label>
-          <input type="text" id="inpTelenorUserId" placeholder="e.g. TN-USER-123">
-        </div>
-        <div class="form-group">
-          <label>Telenor BVS IMEI</label>
-          <input type="text" id="inpTelenorImei" placeholder="Enter IMEI">
-        </div>
+      <div class="form-group">
+        <label>Telenor Load Sale</label>
+        <input type="text" id="inpTelenorSale" placeholder="e.g. 3000">
       </div>
     </div>
-
-    <!-- 1. DAILY SERVING & PAYMENT -->
-    <div class="section-box" style="background:#f0fdfa; border-color:#99f6e4;">
-      <div class="section-title">💰 Daily Serving (Ufone Load & Recovery)</div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Load Given Today (Rs.)</label>
-          <input type="number" id="inpLoadGiven" placeholder="e.g. 50000">
-        </div>
-        <div class="form-group">
-          <label>Payment Return (Rs.)</label>
-          <input type="number" id="inpPaymentReturn" placeholder="e.g. 50000">
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Payment Mode</label>
-          <select id="inpPaymentMode">
-            <option value="">-- Select --</option>
-            <option value="Cash">💵 Cash</option>
-            <option value="Bank">🏦 Bank Transfer</option>
-            <option value="Mixed">💵+🏦 Cash & Bank</option>
-            <option value="Pending">⏳ Pending / Udhar</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Serving Date</label>
-          <input type="date" id="inpServingDate">
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Bank / Reference / Payment Note</label>
-        <input type="text" id="inpPaymentNote" placeholder="e.g. HBL / Meezan / EasyPaisa Ref">
-      </div>
+    <div class="form-group">
+      <label>NAME (Retailer Full Name)</label>
+      <input type="text" id="inpName" placeholder="Enter Full Name">
+    </div>
+    <div class="form-group">
+      <label>CNIC (13 Digits)</label>
+      <input type="tel" id="inpCnic" maxlength="15" placeholder="45102-xxxxxxx-x">
+    </div>
+    <div class="form-group">
+      <label>ADDRESS (Shop / Village / City)</label>
+      <input type="text" id="inpAddress" placeholder="Enter Complete Address">
+    </div>
+    <div class="form-group">
+      <label>Filled By (Worker Name)</label>
+      <select id="inpFilledBy">
+        <option value="RAZA">RAZA</option>
+        <option value="IMAM BUX">IMAM BUX</option>
+        <option value="MANSOOR">MANSOOR</option>
+        <option value="OFFICE">OFFICE</option>
+        <option value="FAIZAN1">FAIZAN1</option>
+        <option value="Admin">Admin</option>
+      </select>
     </div>
 
-    <!-- 2. ACTIVE STATUS -->
-    <div class="section-box">
-      <div class="section-title">⚡ Active Status & Stock Alert</div>
-      <div class="grid-2" style="margin-bottom:8px;">
-        <label class="checkbox-row">
-          <input type="checkbox" id="inpDailyActive">
-          <span>🟢 Daily Active</span>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="inpMonthlyActive">
-          <span>📅 Monthly Active</span>
-        </label>
-      </div>
-      <label class="checkbox-row" style="border-color:#fecaca; background:#fef2f2; color:#b91c1c;">
-        <input type="checkbox" id="inpOutOfStock">
-        <span>⚠️ Mark as Out of Stock</span>
-      </label>
-    </div>
-
-    <!-- 3. DEVICE DETAILS -->
-    <div class="section-box">
-      <div class="section-title">📱 Ufone Device & Uload Sale</div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Ufone BVS User ID</label>
-          <input type="text" id="inpBvs" placeholder="e.g. UMFDHK0116">
-        </div>
-        <div class="form-group">
-          <label>Device Type</label>
-          <select id="inpDeviceType">
-            <option value="">-- None / Select --</option>
-            <option value="Ufone">Ufone Device</option>
-            <option value="Telenor">Telenor Device</option>
-            <option value="Both">Both (Ufone + Telenor)</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Uload Sale (Rs.)</label>
-        <input type="number" id="inpUloadSale" placeholder="e.g. 5000">
-      </div>
-    </div>
-
-    <!-- 4. GOOD STOCK AVAILABLE -->
-    <div class="section-box">
-      <div class="section-title">📦 Good Stock Available (Quantity)</div>
-      <div class="grid-3">
-        <div class="form-group">
-          <label>Normal SIM</label>
-          <input type="number" id="inpStockNormal" placeholder="0">
-        </div>
-        <div class="form-group">
-          <label>Golden No.</label>
-          <input type="number" id="inpStockGolden" placeholder="0">
-        </div>
-        <div class="form-group">
-          <label>HLR</label>
-          <input type="number" id="inpStockHlr" placeholder="0">
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Other Stock / Extra Notes</label>
-        <input type="text" id="inpStockOther" placeholder="e.g. MNP, Blank SIM, Posters, etc.">
-      </div>
-    </div>
-
-    <!-- 5. RETAILER INFO -->
-    <div class="section-box">
-      <div class="section-title">👤 Retailer Profile</div>
-      <div class="form-group">
-        <label>NAME (Retailer Full Name)</label>
-        <input type="text" id="inpName" placeholder="Enter Full Name">
-      </div>
-      <div class="form-group">
-        <label>CNIC (13 Digits)</label>
-        <input type="tel" id="inpCnic" maxlength="15" placeholder="45102-xxxxxxx-x">
-      </div>
-      <div class="form-group">
-        <label>ADDRESS (Shop / Village / City)</label>
-        <input type="text" id="inpAddress" placeholder="Enter Complete Address">
-      </div>
-      <div class="form-group">
-        <label>Filled By (Worker Name)</label>
-        <select id="inpFilledBy">
-          <option value="RAZA">RAZA</option>
-          <option value="IMAM BUX">IMAM BUX</option>
-          <option value="MANSOOR">MANSOOR</option>
-          <option value="OFFICE">OFFICE</option>
-          <option value="FAIZAN1">FAIZAN1</option>
-          <option value="Admin">Admin</option>
-        </select>
-      </div>
-    </div>
-
-    <div style="display:flex; gap:8px; margin-top:14px;">
+    <div style="display:flex; gap:8px; margin-top:16px;">
       <button class="btn btn-secondary" onclick="closeModal('editModal')">Cancel</button>
       <button class="btn btn-primary" onclick="saveRecord()">💾 Save Record</button>
     </div>
   </div>
 </div>
 
-<!-- QUICK TELENOR ENTRY MODAL -->
-<div class="modal-backdrop" id="telenorQuickModal">
+<!-- NEW FRESH ENTRY MODAL -->
+<div class="modal-backdrop" id="freshModal">
   <div class="modal">
     <div class="modal-header">
-      <h2 style="color:var(--telenor-dark);">🔵 Quick Telenor Load Sale</h2>
-      <button class="close-btn" onclick="closeModal('telenorQuickModal')">&times;</button>
+      <h2 id="freshModalTitle">➕ New Fresh Retailer Entry</h2>
+      <button class="close-btn" onclick="closeModal('freshModal')">&times;</button>
     </div>
-    <input type="hidden" id="tqId">
-    <div class="readonly-box" id="tqInfo" style="margin-bottom:10px; background:#f0f9ff; border-color:#bae6fd; color:#0369a1;"></div>
-    <div class="form-group">
-      <label>Telenor Number / Load Balance</label>
-      <input type="text" id="tqTelenor" placeholder="e.g. 0345xxxxxxx or 1500">
-    </div>
-    <div class="form-group">
-      <label>Telenor Load Sale Today (Rs.)</label>
-      <input type="number" id="tqTelenorSale" placeholder="e.g. 5000">
-    </div>
-    <div class="form-group">
-      <label>Telenor User ID</label>
-      <input type="text" id="tqTelenorUserId" placeholder="e.g. TN-USER-123">
-    </div>
-    <div class="form-group">
-      <label>Serving Date</label>
-      <input type="date" id="tqDate">
-    </div>
-    <div style="display:flex; gap:8px; margin-top:14px;">
-      <button class="btn btn-secondary" onclick="openFullEditFromQuick()">Full Edit</button>
-      <button class="btn btn-telenor" onclick="saveTelenorQuick()">💾 Save Telenor Sale</button>
-    </div>
-  </div>
-</div>
-
-<!-- ADD NEW RETAILER MODAL -->
-<div class="modal-backdrop" id="addModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h2>➕ Add New Retailer</h2>
-      <button class="close-btn" onclick="closeModal('addModal')">&times;</button>
-    </div>
-    <div class="form-group">
-      <label>Team / Worker *</label>
-      <select id="newTeam">
-        <option value="RAZA">RAZA</option>
-        <option value="IMAM BUX">IMAM BUX</option>
-        <option value="MANSOOR">MANSOOR</option>
-        <option value="OFFICE">OFFICE</option>
-        <option value="FAIZAN1">FAIZAN1</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>SO Number</label>
-      <input type="tel" id="newSo" placeholder="e.g. 92331xxxxxxx">
-    </div>
-    <div class="form-group">
-      <label>Retailer Number *</label>
-      <input type="tel" id="newRetailer" placeholder="e.g. 9233xxxxxxxx">
-    </div>
-    <div class="form-group">
-      <label>Retailer Full Name *</label>
-      <input type="text" id="newName" placeholder="Enter Full Name">
-    </div>
-    <div class="form-group">
-      <label>CNIC</label>
-      <input type="tel" id="newCnic" placeholder="45102-xxxxxxx-x">
-    </div>
-    <div class="form-group">
-      <label>Address</label>
-      <input type="text" id="newAddress" placeholder="Shop / Village / City">
+    <div class="info-banner">
+      Next Auto ID: <b id="freshNextId">#1</b> — Yeh record localStorage mein save hoga aur agar Supabase connected hai to live sync ho jayega.
     </div>
     <div class="grid-2">
       <div class="form-group">
-        <label>Ufone BVS ID</label>
-        <input type="text" id="newBvs" placeholder="UMFDHK...">
+        <label>Team / RSO *</label>
+        <select id="freshTeam">
+          <option value="RAZA">RAZA</option>
+          <option value="IMAM BUX">IMAM BUX</option>
+          <option value="MANSOOR">MANSOOR</option>
+          <option value="OFFICE">OFFICE</option>
+          <option value="FAIZAN1">FAIZAN1</option>
+        </select>
       </div>
       <div class="form-group">
-        <label>Telenor User ID</label>
-        <input type="text" id="newTelenorUserId" placeholder="TN-...">
+        <label>SO Number</label>
+        <input type="tel" id="freshSo" placeholder="e.g. 923313122833">
       </div>
     </div>
+    <div class="form-group">
+      <label>Retailer Number *</label>
+      <input type="tel" id="freshRetailer" placeholder="e.g. 923312532633">
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>BVS User ID</label>
+        <input type="text" id="freshBvs" placeholder="e.g. UMFDHK0116">
+      </div>
+      <div class="form-group">
+        <label>Telenor Load (No./Amt)</label>
+        <input type="text" id="freshTelenor" placeholder="e.g. 0345xxxxxxx">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Telenor BVS IMEI</label>
+      <input type="text" id="freshTelenorImei" placeholder="Enter IMEI">
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Uload Sale</label>
+        <input type="text" id="freshUloadSale" placeholder="e.g. 5000">
+      </div>
+      <div class="form-group">
+        <label>Telenor Load Sale</label>
+        <input type="text" id="freshTelenorSale" placeholder="e.g. 3000">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>NAME (Retailer Full Name)</label>
+      <input type="text" id="freshName" placeholder="Enter Full Name">
+    </div>
+    <div class="form-group">
+      <label>CNIC (13 Digits)</label>
+      <input type="tel" id="freshCnic" maxlength="15" placeholder="45102-xxxxxxx-x">
+    </div>
+    <div class="form-group">
+      <label>ADDRESS</label>
+      <input type="text" id="freshAddress" placeholder="Shop / Village / City">
+    </div>
+    <div class="form-group">
+      <label>Filled By</label>
+      <input type="text" id="freshFilledBy" placeholder="Worker Name">
+    </div>
     <div style="display:flex; gap:8px; margin-top:14px;">
-      <button class="btn btn-secondary" onclick="closeModal('addModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveNewRetailer()">✅ Add Retailer</button>
+      <button class="btn btn-secondary" onclick="closeModal('freshModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFreshEntry()">💾 Add Fresh Entry</button>
     </div>
   </div>
 </div>
 
 <!-- CHANGE PASSWORD MODAL -->
-<div class="modal-backdrop" id="changePassModal">
+<div class="modal-backdrop" id="passwordModal">
   <div class="modal">
     <div class="modal-header">
-      <h2>🔑 Change Password</h2>
-      <button class="close-btn" onclick="closeModal('changePassModal')">&times;</button>
+      <h2>🔑 Change My Password</h2>
+      <button class="close-btn" onclick="closeModal('passwordModal')">&times;</button>
     </div>
-    <div class="info-banner">
-      Changing password for: <b id="cpUserLabel"></b>
+    <div id="pwdError" class="msg-banner"></div>
+    <div class="form-group">
+      <label>Account</label>
+      <div class="readonly-box" id="pwdAccountName">Admin</div>
     </div>
     <div class="form-group">
       <label>Current Password</label>
-      <input type="password" id="cpOld" placeholder="Enter current password">
+      <input type="password" id="pwdCurrent" placeholder="Enter current password">
     </div>
     <div class="form-group">
       <label>New Password</label>
-      <input type="password" id="cpNew" placeholder="Enter new password">
+      <input type="password" id="pwdNew" placeholder="Enter new password">
     </div>
     <div class="form-group">
       <label>Confirm New Password</label>
-      <input type="password" id="cpConfirm" placeholder="Re-enter new password">
+      <input type="password" id="pwdConfirm" placeholder="Re-enter new password">
     </div>
-    <div style="display:flex; gap:8px; margin-top:14px;">
-      <button class="btn btn-secondary" onclick="closeModal('changePassModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveOwnPassword()">✅ Update Password</button>
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <button class="btn btn-secondary" onclick="closeModal('passwordModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="changeOwnPassword()">Update Password</button>
     </div>
   </div>
 </div>
 
-<!-- ADMIN & ACCOUNTS DASHBOARD MODAL -->
+<!-- ADMIN SETTINGS / PASSWORD MANAGER / BULK IMPORT MODAL -->
 <div class="modal-backdrop" id="adminModal">
   <div class="modal">
     <div class="modal-header">
-      <h2>🛡️ Admin & Accounts Dashboard</h2>
+      <h2>⚙️ Settings &amp; Admin Panel</h2>
       <button class="close-btn" onclick="closeModal('adminModal')">&times;</button>
     </div>
 
-    <div class="form-group" style="margin-bottom:12px;">
-      <label>Filter Accounts By Team</label>
-      <select id="adminTeamFilter" onchange="renderAdminStats()">
-        <option value="All">👥 All Teams</option>
-        <option value="RAZA">RAZA</option>
-        <option value="IMAM BUX">IMAM BUX</option>
-        <option value="MANSOOR">MANSOOR</option>
-        <option value="OFFICE">OFFICE</option>
-        <option value="FAIZAN1">FAIZAN1</option>
-      </select>
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button class="btn btn-outline" onclick="closeModal('adminModal'); openSetupModal();">☁️ Live Sync (Supabase)</button>
+      <button class="btn btn-outline" onclick="closeModal('adminModal'); openPasswordModal();">🔑 My Password</button>
     </div>
 
-    <div class="section-title">💰 Financial Summary (Load & Recovery)</div>
-    <div class="admin-grid">
-      <div class="admin-stat">
-        <div class="val" id="admLoadGiven">0</div>
-        <div class="lbl">Load Given (Rs)</div>
-      </div>
-      <div class="admin-stat">
-        <div class="val" id="admPaymentReturn" style="color:var(--success);">0</div>
-        <div class="lbl">Total Return (Rs)</div>
-      </div>
-      <div class="admin-stat">
-        <div class="val" id="admCash" style="color:#0f766e;">0</div>
-        <div class="lbl">Cash Recovery (Rs)</div>
-      </div>
-      <div class="admin-stat">
-        <div class="val" id="admBank" style="color:var(--info);">0</div>
-        <div class="lbl">Bank Recovery (Rs)</div>
-      </div>
-    </div>
-    <div class="admin-grid">
-      <div class="admin-stat" style="background:#f0f9ff; border-color:#7dd3fc;">
-        <div class="val" id="admTelenorSale" style="color:var(--telenor-dark);">0</div>
-        <div class="lbl">Telenor Load Sale (Rs)</div>
-      </div>
-      <div class="admin-stat" style="background:#fef2f2; border-color:#fecaca;">
-        <div class="val" id="admBalance" style="color:var(--danger);">0</div>
-        <div class="lbl">Remaining Balance (Rs)</div>
-      </div>
-    </div>
-
-    <div class="section-title">📊 Retailer Activity & Stock</div>
-    <div class="admin-grid">
-      <div class="admin-stat">
-        <div class="val" id="admDailyActive" style="color:var(--success);">0</div>
-        <div class="lbl">Daily Active</div>
-      </div>
-      <div class="admin-stat">
-        <div class="val" id="admMonthlyActive" style="color:var(--info);">0</div>
-        <div class="lbl">Monthly Active</div>
-      </div>
-      <div class="admin-stat">
-        <div class="val" id="admOos" style="color:var(--danger);">0</div>
-        <div class="lbl">Out of Stock</div>
-      </div>
-      <div class="admin-stat">
-        <div class="val" id="admTotalStock">0</div>
-        <div class="lbl">Good Stock (SIMs)</div>
-      </div>
-    </div>
-
-    <div class="section-box" style="font-size:12px;">
-      <div class="section-title">📦 Stock Breakdown</div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-        <span>Normal SIMs:</span><b id="admStockNormal">0</b>
-      </div>
-      <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-        <span>Golden Numbers:</span><b id="admStockGolden">0</b>
-      </div>
-      <div style="display:flex; justify-content:space-between;">
-        <span>HLR Stock:</span><b id="admStockHlr">0</b>
-      </div>
-    </div>
-
-    <!-- RSO PASSWORDS & ACCOUNTS -->
-    <div class="section-box" style="background:#f8fafc;">
-      <div class="section-title">🔐 RSO Passwords & Accounts (Admin Control)</div>
+    <div id="adminOnlyPanel">
+      <h3 style="font-size:14px; margin:6px 0 10px;">👥 RSO Passwords &amp; WhatsApp Forward</h3>
       <div id="rsoPasswordList"></div>
-    </div>
 
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
-      <button class="btn btn-telenor" onclick="exportTelenorCSV()">📥 Telenor CSV</button>
-      <button class="btn btn-danger" onclick="resetDailyStatus()">🔄 Reset Daily</button>
-      <button class="btn btn-primary" onclick="closeModal('adminModal')">Close</button>
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+
+      <h3 style="font-size:14px; margin:0 0 6px;">📦 Bulk Import / Paste Retailer Data (JSON)</h3>
+      <p style="font-size:11px; color:var(--muted); margin:0 0 8px;">
+        Apna exact JSON array (e.g. 531 records) yahan paste karein. Duplicate IDs update ho jayenge aur naye records add ho jayenge.
+      </p>
+      <textarea id="bulkJsonInput" rows="4" placeholder='[{"id":1,"so":"923313122833","team":"RAZA","retailer":"923312532633",...}]'></textarea>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn btn-primary" onclick="bulkImportJSON(false)">➕ Merge / Add JSON</button>
+        <button class="btn btn-danger" onclick="bulkImportJSON(true)">🔄 Replace All Data</button>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- SUPABASE SETUP MODAL -->
+<!-- SUPABASE LIVE SYNC SETUP MODAL -->
 <div class="modal-backdrop" id="setupModal">
   <div class="modal">
     <div class="modal-header">
-      <h2>⚙️ Live Team Sync (Supabase)</h2>
+      <h2>☁️ Live Team Sync (Supabase)</h2>
       <button class="close-btn" onclick="closeModal('setupModal')">&times;</button>
     </div>
     <div class="info-banner">
-      <b>Offline + Online Sync:</b> Data pehle phone mein save hoga aur internet milte hi automatically <b>Supabase</b> par upload ho jayega.
+      <b>Offline + Online Sync:</b> Internet na ho to data phone mein save hoga. Online aate hi automatically <b>Supabase</b> par upload ho jayega.
     </div>
+    <div id="syncModalError" class="msg-banner"></div>
     <div class="form-group">
       <label>Supabase Project URL</label>
       <input type="url" id="sbUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co">
@@ -1181,80 +925,93 @@
       <label>Supabase Anon / Public Key</label>
       <input type="text" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6...">
     </div>
-    <div style="display:flex; gap:8px; margin-bottom:14px;">
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
       <button class="btn btn-primary" onclick="saveSupabaseConfig()">Connect Supabase</button>
       <button class="btn btn-outline" onclick="copySupabaseSQL()">📋 Copy SQL Code</button>
     </div>
+    <button class="btn btn-danger" style="width:100%; margin-bottom:10px;" onclick="disconnectSupabase()">Disconnect / Local Only</button>
+    <details style="font-size:12px; color:var(--muted);">
+      <summary style="cursor:pointer; font-weight:600; color:var(--text);">Supabase Setup Instructions</summary>
+      <ol style="padding-left:18px; line-height:1.5; margin-top:6px;">
+        <li><b>supabase.com</b> par New Project banayein.</li>
+        <li><b>SQL Editor</b> kholein, "Copy SQL Code" button dabayein, paste karein aur <b>Run</b> karein.</li>
+        <li><b>Project Settings &gt; API</b> se Project URL aur anon public key copy karke upar paste karein.</li>
+      </ol>
+    </details>
   </div>
 </div>
 
 <script>
-const RSO_USERS = ['RAZA', 'IMAM BUX', 'MANSOOR', 'OFFICE', 'FAIZAN1'];
-const ALL_USERS = ['Admin', ...RSO_USERS];
+const TEAMS = ['RAZA', 'IMAM BUX', 'MANSOOR', 'OFFICE', 'FAIZAN1'];
+const ALL_ACCOUNTS = ['Admin', ...TEAMS];
 
+// Starter sample dataset across all 5 teams (use Admin > Settings > Bulk Import to paste full 531+ JSON array)
 const INITIAL_DATA = [
-  {"id": 1, "so": "923313122833", "team": "RAZA", "retailer": "923312532633", "bvs": "", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": "", "loadGiven": "5000", "paymentReturn": "5000", "paymentMode": "Cash", "dailyActive": true},
-  {"id": 2, "so": "923313122833", "team": "RAZA", "retailer": "923362374832", "bvs": "UMFDHK0034", "telenor": "", "telenorSale": "", "name": "Ali Hassan", "cnic": "45102-1122334-1", "address": "Main Bazar Daharki", "filledBy": "RAZA", "uloadSale": "4500", "stockNormal": "10", "stockGolden": "2", "dailyActive": true, "monthlyActive": true},
-  {"id": 3, "so": "923313122833", "team": "RAZA", "retailer": "923318017926", "bvs": "", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": "", "outOfStock": true},
-  {"id": 4, "so": "923337232282", "team": "FAIZAN1", "retailer": "923353265745", "bvs": "UMFDHK0201", "telenor": "03453265745", "telenorSale": "2500", "name": "Muhammad Saleem", "cnic": "45102-3344556-3", "address": "Station Road", "filledBy": "FAIZAN1", "deviceType": "Both", "monthlyActive": true},
-  {"id": 5, "so": "923313122833", "team": "RAZA", "retailer": "923362115514", "bvs": "UMFDHK0271", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 6, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327846357", "bvs": "UMFDHK0116", "telenor": "03457846357", "telenorSale": "3200", "name": "Imran Ahmed", "cnic": "45102-5566778-5", "address": "Mirpur Mathelo Road", "filledBy": "IMAM BUX", "loadGiven": "15000", "paymentReturn": "10000", "paymentMode": "Bank", "dailyActive": true, "monthlyActive": true, "deviceType": "Both"},
-  {"id": 7, "so": "923313122833", "team": "RAZA", "retailer": "923327846506", "bvs": "UMFDHK0172", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 9, "so": "923318016726", "team": "IMAM BUX", "retailer": "923300245703", "bvs": "", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 11, "so": "923337232282", "team": "FAIZAN1", "retailer": "923337106675", "bvs": "UMFDHK0032", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": "", "stockNormal": "5", "stockHlr": "3"},
-  {"id": 12, "so": "923318016726", "team": "IMAM BUX", "retailer": "923327844962", "bvs": "UMFSUK0853", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 16, "so": "923332541145", "team": "MANSOOR", "retailer": "923323936827", "bvs": "UMFDHK0169", "telenor": "03453936827", "telenorSale": "1800", "name": "Sajid Ali", "cnic": "45102-7788990-7", "address": "Ghotki Bypass", "filledBy": "MANSOOR", "loadGiven": "8000", "paymentReturn": "8000", "paymentMode": "Cash", "dailyActive": true, "deviceType": "Telenor"},
-  {"id": 19, "so": "923332541145", "team": "MANSOOR", "retailer": "923363624603", "bvs": "UMFDHK0176", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 22, "so": "923337232282", "team": "FAIZAN1", "retailer": "923362043112", "bvs": "UMFDHK0276", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 30, "so": "923337233868", "team": "OFFICE", "retailer": "923350000515", "bvs": "UMFDHK0358", "telenor": "5.52", "telenorSale": "5520", "name": "Office Point 1", "cnic": "45102-9900112-9", "address": "Main Office Daharki", "filledBy": "OFFICE", "dailyActive": true, "monthlyActive": true, "deviceType": "Both"},
-  {"id": 35, "so": "923332541145", "team": "MANSOOR", "retailer": "923313209147", "bvs": "UMFMPM0067", "telenor": "", "telenorSale": "", "name": "", "cnic": "", "address": "", "filledBy": ""},
-  {"id": 61, "so": "923337233868", "team": "OFFICE", "retailer": "923343297928", "bvs": "", "telenor": "11233.75", "telenorSale": "11233", "name": "Office Telenor Hub", "cnic": "45102-1234567-1", "address": "Daharki Bazar", "filledBy": "OFFICE", "dailyActive": true, "deviceType": "Telenor"},
-  {"id": 87, "so": "923337233868", "team": "OFFICE", "retailer": "923352235752", "bvs": "UMFDHK0338", "telenor": "9.55", "telenorSale": "955", "name": "", "cnic": "", "address": "", "filledBy": "OFFICE"},
-  {"id": 138, "so": "923337233868", "team": "OFFICE", "retailer": "923358003368", "bvs": "", "telenor": "4185.76", "telenorSale": "4185", "name": "", "cnic": "", "address": "", "filledBy": "OFFICE"},
-  {"id": 152, "so": "923337233868", "team": "OFFICE", "retailer": "923350000514", "bvs": "UMFDHK0282", "telenor": "2138.21", "telenorSale": "2138", "name": "", "cnic": "", "address": "", "filledBy": "OFFICE"},
-  {"id": 161, "so": "923337233868", "team": "OFFICE", "retailer": "923313130373", "bvs": "", "telenor": "1684.5", "telenorSale": "1684", "name": "", "cnic": "", "address": "", "filledBy": "OFFICE"},
-  {"id": 186, "so": "923337233868", "team": "OFFICE", "retailer": "923305055230", "bvs": "", "telenor": "2154", "telenorSale": "2154", "name": "", "cnic": "", "address": "", "filledBy": "OFFICE"}
+  { id: 1, so: "923313122833", team: "RAZA", retailer: "923312532633", bvs: "UMFDHK0034", telenor: "", telenorImei: "", uloadSale: "", telenorSale: "", name: "", cnic: "", address: "", filledBy: "" },
+  { id: 2, so: "923313122833", team: "RAZA", retailer: "923362374832", bvs: "UMFDHK0172", telenor: "", telenorImei: "", uloadSale: "5000", telenorSale: "", name: "Ali Ahmed", cnic: "45102-1234567-1", address: "Main Bazar Daharki", filledBy: "RAZA" },
+  { id: 3, so: "923318016726", team: "IMAM BUX", retailer: "923327846357", bvs: "UMFDHK0116", telenor: "", telenorImei: "", uloadSale: "", telenorSale: "", name: "", cnic: "", address: "", filledBy: "" },
+  { id: 4, so: "923318016726", team: "IMAM BUX", retailer: "923300245703", bvs: "UMFSUK0853", telenor: "", telenorImei: "", uloadSale: "", telenorSale: "", name: "", cnic: "", address: "", filledBy: "" },
+  { id: 5, so: "923332541145", team: "MANSOOR", retailer: "923323936827", bvs: "UMFDHK0169", telenor: "", telenorImei: "", uloadSale: "", telenorSale: "", name: "", cnic: "", address: "", filledBy: "" },
+  { id: 6, so: "923332541145", team: "MANSOOR", retailer: "923363624603", bvs: "UMFDHK0176", telenor: "", telenorImei: "", uloadSale: "3200", telenorSale: "", name: "Sajjad Hussain", cnic: "45102-7654321-3", address: "Station Road", filledBy: "MANSOOR" },
+  { id: 7, so: "923337233868", team: "OFFICE", retailer: "923350000515", bvs: "UMFDHK0358", telenor: "552", telenorImei: "", uloadSale: "", telenorSale: "552", name: "", cnic: "", address: "", filledBy: "" },
+  { id: 8, so: "923337233868", team: "OFFICE", retailer: "923343297928", bvs: "UMFDHK0282", telenor: "11233.75", telenorImei: "352891000012345", uloadSale: "", telenorSale: "11233.75", name: "Office Counter", cnic: "45102-0000000-1", address: "Daharki Office", filledBy: "OFFICE" },
+  { id: 9, so: "923337232282", team: "FAIZAN1", retailer: "923353265745", bvs: "UMFDHK0201", telenor: "", telenorImei: "", uloadSale: "", telenorSale: "", name: "", cnic: "", address: "", filledBy: "" },
+  { id: 10, so: "923337232282", team: "FAIZAN1", retailer: "923337106675", bvs: "UMFDHK0032", telenor: "", telenorImei: "", uloadSale: "", telenorSale: "", name: "", cnic: "", address: "", filledBy: "" }
 ];
 
+// Storage keys
+const STORAGE_KEY = 'retailer_portal_v3_records';
+const PWD_KEY = 'retailer_portal_v3_passwords';
+const SESSION_KEY = 'retailer_portal_v3_session';
+const PENDING_KEY = 'retailer_portal_v3_pending_sync';
+const SB_URL_KEY = 'retailer_portal_v3_sb_url';
+const SB_KEY_KEY = 'retailer_portal_v3_sb_key';
+
+// Empty defaults — user configures in Live Sync modal
+const DEFAULT_SB_URL = '';
+const DEFAULT_SB_KEY = '';
+
 let records = [];
-let statusFilter = 'all';
-let currentMode = 'ufone'; // 'ufone' or 'telenor'
+let passwords = {};
 let currentUser = null;
-
-const STORAGE_KEY = 'imam_retailer_data_v3';
-const PASS_KEY = 'imam_rso_passwords_v1';
-const PENDING_KEY = 'imam_pending_sync_v1';
-const SB_URL_KEY = 'imam_supabase_url';
-const SB_KEY_KEY = 'imam_supabase_key';
-
-function getPasswords() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(PASS_KEY) || '{}'); } catch(e) { saved = {}; }
-  let changed = false;
-  ALL_USERS.forEach(u => {
-    if (!saved[u]) {
-      saved[u] = '12345';
-      changed = true;
-    }
-  });
-  if (changed) localStorage.setItem(PASS_KEY, JSON.stringify(saved));
-  return saved;
-}
-
-function savePasswords(map) {
-  localStorage.setItem(PASS_KEY, JSON.stringify(map));
-}
+let statusFilter = 'all';
+let activeTab = 'ufone';
+let lastSyncError = '';
 
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.style.display = 'block';
-  setTimeout(() => { t.style.display = 'none'; }, 2400);
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
 }
 
-function copyText(text, successMsg) {
+function showBanner(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) {
+    el.style.display = 'none';
+    el.textContent = '';
+  } else {
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function copyTextFallback(text, successMsg) {
   const ta = document.createElement('textarea');
   ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
   document.body.appendChild(ta);
   ta.select();
   try {
@@ -1266,276 +1023,238 @@ function copyText(text, successMsg) {
   document.body.removeChild(ta);
 }
 
-function handleLogin() {
-  const user = document.getElementById('loginUser').value;
-  const pass = document.getElementById('loginPass').value;
-  const errBox = document.getElementById('loginError');
-  const map = getPasswords();
-
-  if (map[user] && map[user] === pass) {
-    currentUser = user;
-    errBox.style.display = 'none';
-    document.getElementById('loginPass').value = '';
-    document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('appShell').style.display = 'flex';
-    applyRoleAccess();
-    renderList();
-    showToast(`Welcome, ${currentUser}!`);
-  } else {
-    errBox.style.display = 'block';
+function loadPasswords() {
+  const defaults = {};
+  ALL_ACCOUNTS.forEach(a => { defaults[a] = '12345'; });
+  try {
+    const saved = JSON.parse(localStorage.getItem(PWD_KEY) || '{}');
+    passwords = { ...defaults, ...saved };
+  } catch (e) {
+    passwords = defaults;
   }
+  localStorage.setItem(PWD_KEY, JSON.stringify(passwords));
 }
 
-function logout() {
-  currentUser = null;
-  document.getElementById('appShell').style.display = 'none';
-  document.getElementById('loginScreen').style.display = 'flex';
-}
-
-function applyRoleAccess() {
-  const isAdmin = currentUser === 'Admin';
-  document.getElementById('loggedInUserLabel').textContent = isAdmin ? '🛡️ Admin (Full Access)' : `👤 RSO: ${currentUser}`;
-  document.getElementById('adminHeaderBtn').style.display = isAdmin ? 'flex' : 'none';
-  document.getElementById('bottomAccountsBtn').style.display = isAdmin ? 'flex' : 'none';
-  document.getElementById('syncBadgeBtn').style.display = isAdmin ? 'flex' : 'none';
-
-  const workerSel = document.getElementById('workerSelect');
-  if (isAdmin) {
-    workerSel.disabled = false;
-    workerSel.value = 'All';
-  } else {
-    workerSel.value = currentUser;
-    workerSel.disabled = true;
+function loadRecords() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      records = Array.isArray(parsed) ? parsed : JSON.parse(JSON.stringify(INITIAL_DATA));
+    } else {
+      records = JSON.parse(JSON.stringify(INITIAL_DATA));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+  } catch (e) {
+    records = JSON.parse(JSON.stringify(INITIAL_DATA));
   }
-
-  const newTeamSel = document.getElementById('newTeam');
-  if (!isAdmin) {
-    newTeamSel.value = currentUser;
-    newTeamSel.disabled = true;
-  } else {
-    newTeamSel.disabled = false;
-  }
-
-  const filledBySel = document.getElementById('inpFilledBy');
-  if (!isAdmin) {
-    filledBySel.value = currentUser;
-    filledBySel.disabled = true;
-  } else {
-    filledBySel.disabled = false;
-  }
-}
-
-function switchMode(mode) {
-  currentMode = mode;
-  const header = document.getElementById('mainHeader');
-  const title = document.getElementById('headerTitle');
-  const tabU = document.getElementById('tabUfone');
-  const tabT = document.getElementById('tabTelenor');
-
-  if (mode === 'telenor') {
-    header.classList.add('telenor-mode');
-    title.textContent = '🔵 Telenor Load Sale Portal';
-    tabU.classList.remove('active');
-    tabT.classList.add('active');
-  } else {
-    header.classList.remove('telenor-mode');
-    title.textContent = '📋 Retailer & Serving Portal';
-    tabT.classList.remove('active');
-    tabU.classList.add('active');
-  }
-  renderList();
 }
 
 function getPendingIds() {
-  try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch(e) { return []; }
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch (e) { return []; }
 }
 function setPendingIds(ids) {
   localStorage.setItem(PENDING_KEY, JSON.stringify([...new Set(ids)]));
 }
 
+function getSbConfig() {
+  const url = (localStorage.getItem(SB_URL_KEY) || DEFAULT_SB_URL).trim().replace(/\/$/, '');
+  const key = (localStorage.getItem(SB_KEY_KEY) || DEFAULT_SB_KEY).trim();
+  return { url, key };
+}
+
 function init() {
-  getPasswords();
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try { records = JSON.parse(saved); } catch(e) { records = JSON.parse(JSON.stringify(INITIAL_DATA)); }
+  loadPasswords();
+  loadRecords();
+
+  const { url, key } = getSbConfig();
+  document.getElementById('sbUrlInput').value = url;
+  document.getElementById('sbKeyInput').value = key;
+
+  const savedSession = localStorage.getItem(SESSION_KEY);
+  if (savedSession && ALL_ACCOUNTS.includes(savedSession)) {
+    currentUser = savedSession;
+    showApp();
   } else {
-    records = JSON.parse(JSON.stringify(INITIAL_DATA));
+    showLogin();
   }
-  const sbUrl = localStorage.getItem(SB_URL_KEY) || '';
-  const sbKey = localStorage.getItem(SB_KEY_KEY) || '';
-  if (sbUrl) document.getElementById('sbUrlInput').value = sbUrl;
-  if (sbKey) document.getElementById('sbKeyInput').value = sbKey;
+
+  window.addEventListener('online', () => {
+    updateSyncBadge();
+    if (getSbConfig().url && getSbConfig().key) {
+      showToast('Online! Syncing pending changes...');
+      syncPendingToCloud().then(() => syncFromCloud());
+    }
+  });
+  window.addEventListener('offline', () => {
+    updateSyncBadge();
+    showToast('Offline Mode: Saving locally');
+  });
+}
+
+function showLogin() {
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('appView').classList.add('hidden');
+  showBanner('loginError', '');
+}
+
+function doLogin() {
+  const user = document.getElementById('loginUser').value;
+  const pass = document.getElementById('loginPassword').value;
+  if (!pass || passwords[user] !== pass) {
+    showBanner('loginError', 'Galat password! Default password: 12345');
+    return;
+  }
+  currentUser = user;
+  localStorage.setItem(SESSION_KEY, user);
+  document.getElementById('loginPassword').value = '';
+  showBanner('loginError', '');
+  showApp();
+  showToast(`Welcome, ${user}!`);
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem(SESSION_KEY);
+  showLogin();
+}
+
+function showApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  document.getElementById('loggedInLabel').textContent =
+    currentUser === 'Admin' ? '👑 Admin (All Teams)' : `👤 RSO: ${currentUser}`;
+
+  // Team dropdown restrictions
+  const workerSelect = document.getElementById('workerSelect');
+  if (currentUser === 'Admin') {
+    workerSelect.disabled = false;
+    workerSelect.classList.remove('hidden');
+  } else {
+    workerSelect.value = currentUser;
+    workerSelect.disabled = true;
+    workerSelect.classList.add('hidden');
+  }
+
+  // Quick Telenor team selector
+  const qTeam = document.getElementById('qTelTeam');
+  if (currentUser === 'Admin') {
+    qTeam.disabled = false;
+  } else {
+    qTeam.value = currentUser;
+    qTeam.disabled = true;
+  }
+
   updateSyncBadge();
+  renderAll();
+
+  const { url, key } = getSbConfig();
+  if (url && key && navigator.onLine) {
+    syncPendingToCloud().then(() => syncFromCloud());
+  }
 }
 
 function updateSyncBadge() {
   const dot = document.getElementById('syncDot');
   const text = document.getElementById('syncText');
+  const { url, key } = getSbConfig();
   const pending = getPendingIds().length;
-  if (!navigator.onLine) {
+
+  if (!url || !key) {
     dot.classList.add('offline');
-    text.textContent = pending > 0 ? `Off (${pending})` : 'Offline';
+    text.textContent = 'Local Only';
+  } else if (!navigator.onLine) {
+    dot.classList.add('offline');
+    text.textContent = pending > 0 ? `Offline (${pending})` : 'Offline';
   } else if (pending > 0) {
     dot.classList.add('offline');
     text.textContent = `Sync (${pending})`;
   } else {
     dot.classList.remove('offline');
-    text.textContent = 'Live';
+    text.textContent = 'Live Sync';
   }
 }
 
 function isCompleted(r) {
-  return Boolean(r.name && r.name.trim() !== '' && r.cnic && r.cnic.trim() !== '');
+  return Boolean(r.name && String(r.name).trim() !== '' && r.cnic && String(r.cnic).trim() !== '');
 }
 
-function hasTelenorData(r) {
-  return Boolean((r.telenor && String(r.telenor).trim() !== '') || (r.telenorSale && Number(r.telenorSale) > 0) || (r.telenorUserId && r.telenorUserId.trim() !== ''));
+function getVisibleRecords() {
+  if (currentUser === 'Admin') return records;
+  return records.filter(r => r.team === currentUser);
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabUfone').classList.toggle('active', tab === 'ufone');
+  document.getElementById('tabTelenor').classList.toggle('active', tab === 'telenor');
+  document.getElementById('ufoneSection').classList.toggle('hidden', tab !== 'ufone');
+  document.getElementById('telenorSection').classList.toggle('hidden', tab !== 'telenor');
+  document.getElementById('btnExportMain').classList.toggle('hidden', tab !== 'ufone');
+  document.getElementById('btnExportTel').classList.toggle('hidden', tab !== 'telenor');
+  renderAll();
 }
 
 function setStatusFilter(filter, btn) {
   statusFilter = filter;
-  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.filter-pills .pill:not(.pill-fresh)').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
   renderList();
 }
 
-function changeWorker() {
+function renderAll() {
   renderList();
+  renderTelenorList();
 }
 
 function renderList() {
-  if (!currentUser) return;
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
-  const isAdmin = currentUser === 'Admin';
-  const teamFilter = isAdmin ? document.getElementById('workerSelect').value : currentUser;
+  const teamFilter = currentUser === 'Admin' ? document.getElementById('workerSelect').value : currentUser;
+  const scoped = records.filter(r => teamFilter === 'All' || r.team === teamFilter);
 
-  const teamRecords = records.filter(r => teamFilter === 'All' || r.team === teamFilter);
-  const dailyActiveCount = teamRecords.filter(r => r.dailyActive).length;
-  const monthlyActiveCount = teamRecords.filter(r => r.monthlyActive).length;
-  const oosCount = teamRecords.filter(r => r.outOfStock).length;
+  const doneCount = scoped.filter(isCompleted).length;
+  document.getElementById('statTotal').textContent = scoped.length;
+  document.getElementById('statDone').textContent = doneCount;
+  document.getElementById('statPending').textContent = scoped.length - doneCount;
 
-  document.getElementById('statTotal').textContent = teamRecords.length;
-  document.getElementById('statDailyActive').textContent = dailyActiveCount;
-  document.getElementById('statMonthlyActive').textContent = monthlyActiveCount;
-  document.getElementById('statOos').textContent = oosCount;
-
-  const filtered = teamRecords.filter(r => {
+  const filtered = scoped.filter(r => {
     const done = isCompleted(r);
     if (statusFilter === 'pending' && done) return false;
     if (statusFilter === 'done' && !done) return false;
-    if (statusFilter === 'daily_active' && !r.dailyActive) return false;
-    if (statusFilter === 'monthly_active' && !r.monthlyActive) return false;
-    if (statusFilter === 'out_of_stock' && !r.outOfStock) return false;
     if (!query) return true;
-    return (
-      (r.retailer || '').toLowerCase().includes(query) ||
-      (r.bvs || '').toLowerCase().includes(query) ||
-      (r.telenor || '').toLowerCase().includes(query) ||
-      (r.telenorUserId || '').toLowerCase().includes(query) ||
-      (r.name || '').toLowerCase().includes(query) ||
-      (r.cnic || '').toLowerCase().includes(query) ||
-      (r.address || '').toLowerCase().includes(query) ||
-      (r.team || '').toLowerCase().includes(query)
-    );
+    return [r.id, r.retailer, r.bvs, r.name, r.cnic, r.address, r.team, r.so, r.telenor]
+      .some(v => String(v || '').toLowerCase().includes(query));
   });
 
   const container = document.getElementById('listContainer');
-
-  if (currentMode === 'telenor') {
-    const telenorTotal = teamRecords.reduce((sum, r) => sum + (parseFloat(r.telenorSale) || 0), 0);
-    const telenorActiveShops = teamRecords.filter(hasTelenorData).length;
-    const summaryHTML = `
-      <div class="telenor-summary-card">
-        <div>
-          <div class="t-title">🔵 Telenor Load Sale Total</div>
-          <div class="t-val">Rs. ${telenorTotal.toLocaleString()}</div>
-          <div style="font-size:10px; color:#0369a1; margin-top:2px;">Shops with Telenor data: <b>${telenorActiveShops}</b></div>
-        </div>
-        <button class="btn btn-telenor btn-sm" onclick="exportTelenorCSV()">📥 Export Telenor Report</button>
-      </div>
-    `;
-    const sorted = [...filtered].sort((a, b) => (hasTelenorData(b) ? 1 : 0) - (hasTelenorData(a) ? 1 : 0));
-    if (sorted.length === 0) {
-      container.innerHTML = summaryHTML + '<div style="text-align:center; padding:30px; color:var(--muted);">No records found.</div>';
-      return;
-    }
-    container.innerHTML = summaryHTML + sorted.map(r => `
-      <div class="card telenor-card" onclick="openTelenorQuickModal(${r.id})">
-        <div class="card-top">
-          <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-            <span class="sr-badge">#${r.id}</span>
-            <span class="team-badge">${r.team}</span>
-            ${hasTelenorData(r) ? '<span class="telenor-badge">🔵 Telenor Active</span>' : ''}
-          </div>
-          <span style="font-size:11px; font-weight:700; color:var(--telenor-dark);">Tap to Add Sale →</span>
-        </div>
-        <div class="retailer-num">
-          <span>${r.retailer}</span>
-          ${r.name ? `<span style="font-size:12px; color:#334155; font-weight:600;">${r.name}</span>` : ''}
-        </div>
-        <div class="telenor-preview">
-          <span>T-Load / No: <b>${r.telenor || '-'}</b></span>
-          <span>T-Sale: <b>Rs. ${Number(r.telenorSale || 0).toLocaleString()}</b></span>
-        </div>
-      </div>
-    `).join('');
-    return;
-  }
-
   if (filtered.length === 0) {
-    container.innerHTML = '<div style="text-align:center; padding:40px 20px; color:var(--muted);">No records found.</div>';
+    container.innerHTML = '<div style="text-align:center; padding:40px 20px; color:var(--muted);">No records found. Tap <b>+ New Fresh Entry</b> to add one.</div>';
     return;
   }
 
   container.innerHTML = filtered.map(r => {
     const done = isCompleted(r);
-    const hasServing = Number(r.loadGiven) > 0 || Number(r.paymentReturn) > 0;
-    const hasStock = Number(r.stockNormal) > 0 || Number(r.stockGolden) > 0 || Number(r.stockHlr) > 0 || (r.stockOther && r.stockOther.trim() !== '');
-    let cardClass = '';
-    if (r.outOfStock) cardClass = 'out-of-stock';
-    else if (done || r.dailyActive) cardClass = 'completed';
-
     return `
-      <div class="card ${cardClass}" onclick="openEditModal(${r.id})">
+      <div class="card ${done ? 'completed' : ''}" onclick="openEditModal(${Number(r.id)})">
         <div class="card-top">
-          <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-            <span class="sr-badge">#${r.id}</span>
-            <span class="team-badge">${r.team}</span>
-            ${r.dailyActive ? '<span class="active-badge">🟢 Daily</span>' : ''}
-            ${r.monthlyActive ? '<span class="active-badge" style="background:#dbeafe;color:#1e40af;">📅 Month</span>' : ''}
-            ${Number(r.telenorSale) > 0 ? `<span class="telenor-badge">T: Rs.${r.telenorSale}</span>` : ''}
-            ${r.outOfStock ? '<span class="oos-badge">⚠️ Out of Stock</span>' : ''}
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="sr-badge">#${escapeHtml(r.id)}</span>
+            <span class="team-badge">${escapeHtml(r.team)}</span>
           </div>
           <span class="status-tag ${done ? 'status-done' : 'status-pending'}">
-            ${done ? '✅ Done' : '⏳ Pending'}
+            ${done ? '✅ Completed' : '⏳ Pending'}
           </span>
         </div>
-        <div class="retailer-num">
-          <span>${r.retailer}</span>
-          ${r.name ? `<span style="font-size:12px; color:#334155; font-weight:600;">${r.name}</span>` : ''}
-        </div>
+        <div class="retailer-num">${escapeHtml(r.retailer)}</div>
         <div class="meta-row">
-          <span>U-BVS: <b>${r.bvs || '-'}</b></span>
-          ${r.telenorUserId ? `<span>T-ID: <b>${r.telenorUserId}</b></span>` : ''}
-          ${r.deviceType ? `<span>Dev: <b>${r.deviceType}</b></span>` : ''}
+          <span>BVS: <b>${escapeHtml(r.bvs || '-')}</b></span>
+          <span>Telenor: <b>${escapeHtml(r.telenor || '-')}</b></span>
+          ${r.uloadSale ? `<span>Uload: <b>${escapeHtml(r.uloadSale)}</b></span>` : ''}
         </div>
-        ${hasServing ? `
-          <div class="serving-preview">
-            <span>Load: <b>Rs.${r.loadGiven || 0}</b></span>
-            <span>Return: <b>Rs.${r.paymentReturn || 0}</b> (${r.paymentMode || '-'})</span>
-          </div>
-        ` : ''}
-        ${hasStock ? `
-          <div class="stock-chips">
-            ${Number(r.stockNormal) > 0 ? `<span class="chip">Normal SIM: ${r.stockNormal}</span>` : ''}
-            ${Number(r.stockGolden) > 0 ? `<span class="chip">Golden: ${r.stockGolden}</span>` : ''}
-            ${Number(r.stockHlr) > 0 ? `<span class="chip">HLR: ${r.stockHlr}</span>` : ''}
-            ${r.stockOther ? `<span class="chip">+ ${r.stockOther}</span>` : ''}
-          </div>
-        ` : ''}
-        ${done && r.address ? `
+        ${(done || r.telenorImei || r.telenorSale) ? `
           <div class="filled-preview">
-            ${r.cnic ? `<span>${r.cnic}</span> • ` : ''}<span style="color:var(--muted);">${r.address}</span>
+            ${done ? `<b>${escapeHtml(r.name)}</b> • ${escapeHtml(r.cnic)}<br><span style="color:var(--muted);">${escapeHtml(r.address || 'No address')}</span>` : ''}
+            ${(r.telenorImei || r.telenorSale) ? `${done ? '<br>' : ''}<span style="color:var(--telenor-dark); font-weight:600;">IMEI: ${escapeHtml(r.telenorImei || '-')} | T-Sale: ${escapeHtml(r.telenorSale || '-')}</span>` : ''}
           </div>
         ` : ''}
       </div>
@@ -1543,371 +1262,562 @@ function renderList() {
   }).join('');
 }
 
-function openTelenorQuickModal(id) {
-  const r = records.find(x => x.id === id);
-  if (!r) return;
-  document.getElementById('tqId').value = r.id;
-  document.getElementById('tqInfo').textContent = `#${r.id} (${r.team}) • ${r.retailer} ${r.name ? '• ' + r.name : ''}`;
-  document.getElementById('tqTelenor').value = r.telenor || '';
-  document.getElementById('tqTelenorSale').value = r.telenorSale || '';
-  document.getElementById('tqTelenorUserId').value = r.telenorUserId || '';
-  document.getElementById('tqDate').value = r.servingDate || new Date().toISOString().split('T')[0];
-  document.getElementById('telenorQuickModal').classList.add('open');
+function parseNumeric(val) {
+  const n = parseFloat(String(val || '').replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(n) ? n : 0;
 }
 
-function openFullEditFromQuick() {
-  const id = parseInt(document.getElementById('tqId').value, 10);
-  closeModal('telenorQuickModal');
-  openEditModal(id);
-}
+function renderTelenorList() {
+  const query = (document.getElementById('telenorSearchInput').value || '').toLowerCase().trim();
+  const visible = getVisibleRecords().filter(r =>
+    (r.telenor && String(r.telenor).trim() !== '') ||
+    (r.telenorSale && String(r.telenorSale).trim() !== '') ||
+    (r.telenorImei && String(r.telenorImei).trim() !== '')
+  );
 
-function saveTelenorQuick() {
-  const id = parseInt(document.getElementById('tqId').value, 10);
-  const r = records.find(x => x.id === id);
-  if (!r) return;
-  r.telenor = document.getElementById('tqTelenor').value.trim();
-  r.telenorSale = document.getElementById('tqTelenorSale').value.trim();
-  r.telenorUserId = document.getElementById('tqTelenorUserId').value.trim();
-  r.servingDate = document.getElementById('tqDate').value;
-  r.filledBy = currentUser;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  closeModal('telenorQuickModal');
-  renderList();
-  showToast('Telenor Load Sale Saved!');
-}
+  let totalLoad = 0;
+  let totalSale = 0;
+  visible.forEach(r => {
+    totalLoad += parseNumeric(r.telenor);
+    totalSale += parseNumeric(r.telenorSale);
+  });
 
-function openEditModal(id) {
-  const r = records.find(x => x.id === id);
-  if (!r) return;
-  document.getElementById('editId').value = r.id;
-  document.getElementById('modalTitle').textContent = `Edit #${r.id} (${r.team})`;
-  document.getElementById('viewSo').textContent = r.so || '-';
-  document.getElementById('viewRetailer').textContent = r.retailer || '-';
+  document.getElementById('telStatCount').textContent = visible.length;
+  document.getElementById('telStatLoad').textContent = totalLoad.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  document.getElementById('telStatSale').textContent = totalSale.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-  document.getElementById('inpTelenor').value = r.telenor || '';
-  document.getElementById('inpTelenorSale').value = r.telenorSale || '';
-  document.getElementById('inpTelenorUserId').value = r.telenorUserId || '';
-  document.getElementById('inpTelenorImei').value = r.telenorImei || '';
+  const filtered = visible.filter(r => {
+    if (!query) return true;
+    return [r.retailer, r.team, r.telenor, r.telenorSale, r.telenorImei, r.name]
+      .some(v => String(v || '').toLowerCase().includes(query));
+  });
 
-  document.getElementById('inpLoadGiven').value = r.loadGiven || '';
-  document.getElementById('inpPaymentReturn').value = r.paymentReturn || '';
-  document.getElementById('inpPaymentMode').value = r.paymentMode || '';
-  document.getElementById('inpServingDate').value = r.servingDate || new Date().toISOString().split('T')[0];
-  document.getElementById('inpPaymentNote').value = r.paymentNote || '';
-
-  document.getElementById('inpDailyActive').checked = Boolean(r.dailyActive);
-  document.getElementById('inpMonthlyActive').checked = Boolean(r.monthlyActive);
-  document.getElementById('inpOutOfStock').checked = Boolean(r.outOfStock);
-
-  document.getElementById('inpBvs').value = r.bvs || '';
-  document.getElementById('inpDeviceType').value = r.deviceType || '';
-  document.getElementById('inpUloadSale').value = r.uloadSale || '';
-
-  document.getElementById('inpStockNormal').value = r.stockNormal || '';
-  document.getElementById('inpStockGolden').value = r.stockGolden || '';
-  document.getElementById('inpStockHlr').value = r.stockHlr || '';
-  document.getElementById('inpStockOther').value = r.stockOther || '';
-
-  document.getElementById('inpName').value = r.name || '';
-  document.getElementById('inpCnic').value = r.cnic || '';
-  document.getElementById('inpAddress').value = r.address || '';
-  document.getElementById('inpFilledBy').value = currentUser === 'Admin' ? (r.filledBy || r.team || 'Admin') : currentUser;
-
-  document.getElementById('editModal').classList.add('open');
-}
-
-function saveRecord() {
-  const id = parseInt(document.getElementById('editId').value, 10);
-  const r = records.find(x => x.id === id);
-  if (!r) return;
-
-  r.telenor = document.getElementById('inpTelenor').value.trim();
-  r.telenorSale = document.getElementById('inpTelenorSale').value.trim();
-  r.telenorUserId = document.getElementById('inpTelenorUserId').value.trim();
-  r.telenorImei = document.getElementById('inpTelenorImei').value.trim();
-
-  r.loadGiven = document.getElementById('inpLoadGiven').value.trim();
-  r.paymentReturn = document.getElementById('inpPaymentReturn').value.trim();
-  r.paymentMode = document.getElementById('inpPaymentMode').value;
-  r.servingDate = document.getElementById('inpServingDate').value;
-  r.paymentNote = document.getElementById('inpPaymentNote').value.trim();
-
-  r.dailyActive = document.getElementById('inpDailyActive').checked;
-  r.monthlyActive = document.getElementById('inpMonthlyActive').checked;
-  r.outOfStock = document.getElementById('inpOutOfStock').checked;
-
-  r.bvs = document.getElementById('inpBvs').value.trim();
-  r.deviceType = document.getElementById('inpDeviceType').value;
-  r.uloadSale = document.getElementById('inpUloadSale').value.trim();
-
-  r.stockNormal = document.getElementById('inpStockNormal').value.trim();
-  r.stockGolden = document.getElementById('inpStockGolden').value.trim();
-  r.stockHlr = document.getElementById('inpStockHlr').value.trim();
-  r.stockOther = document.getElementById('inpStockOther').value.trim();
-
-  r.name = document.getElementById('inpName').value.trim();
-  r.cnic = document.getElementById('inpCnic').value.trim();
-  r.address = document.getElementById('inpAddress').value.trim();
-  r.filledBy = currentUser === 'Admin' ? document.getElementById('inpFilledBy').value : currentUser;
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  closeModal('editModal');
-  renderList();
-  showToast('Record Saved!');
-}
-
-function openAddRetailerModal() {
-  if (currentUser !== 'Admin') {
-    document.getElementById('newTeam').value = currentUser;
+  const container = document.getElementById('telenorListContainer');
+  if (filtered.length === 0) {
+    container.innerHTML = '<div style="text-align:center; padding:30px 20px; color:var(--muted);">No Telenor Load Sale records yet.</div>';
+    return;
   }
-  document.getElementById('newSo').value = '';
-  document.getElementById('newRetailer').value = '';
-  document.getElementById('newName').value = '';
-  document.getElementById('newCnic').value = '';
-  document.getElementById('newAddress').value = '';
-  document.getElementById('newBvs').value = '';
-  document.getElementById('newTelenorUserId').value = '';
-  document.getElementById('addModal').classList.add('open');
+
+  container.innerHTML = filtered.map(r => `
+    <div class="card telenor-card" onclick="openEditModal(${Number(r.id)})">
+      <div class="card-top">
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span class="sr-badge">#${escapeHtml(r.id)}</span>
+          <span class="team-badge">${escapeHtml(r.team)}</span>
+        </div>
+        <span class="status-tag" style="background:#e0f2fe; color:#0369a1;">💙 Telenor</span>
+      </div>
+      <div class="retailer-num">${escapeHtml(r.retailer)}</div>
+      <div class="meta-row">
+        <span>Load: <b>${escapeHtml(r.telenor || '-')}</b></span>
+        <span>Sale: <b>${escapeHtml(r.telenorSale || '-')}</b></span>
+        <span>IMEI: <b>${escapeHtml(r.telenorImei || '-')}</b></span>
+      </div>
+    </div>
+  `).join('');
 }
 
-function saveNewRetailer() {
-  const retailer = document.getElementById('newRetailer').value.trim();
+function getNextId() {
+  if (records.length === 0) return 1;
+  return Math.max(...records.map(r => Number(r.id) || 0)) + 1;
+}
+
+function openFreshEntryModal() {
+  document.getElementById('freshNextId').textContent = `#${getNextId()}`;
+  const freshTeam = document.getElementById('freshTeam');
+  if (currentUser === 'Admin') {
+    freshTeam.disabled = false;
+  } else {
+    freshTeam.value = currentUser;
+    freshTeam.disabled = true;
+  }
+  document.getElementById('freshSo').value = '';
+  document.getElementById('freshRetailer').value = '';
+  document.getElementById('freshBvs').value = '';
+  document.getElementById('freshTelenor').value = '';
+  document.getElementById('freshTelenorImei').value = '';
+  document.getElementById('freshUloadSale').value = '';
+  document.getElementById('freshTelenorSale').value = '';
+  document.getElementById('freshName').value = '';
+  document.getElementById('freshCnic').value = '';
+  document.getElementById('freshAddress').value = '';
+  document.getElementById('freshFilledBy').value = currentUser || '';
+  document.getElementById('freshModal').classList.add('open');
+}
+
+async function saveFreshEntry() {
+  const retailer = document.getElementById('freshRetailer').value.trim();
   if (!retailer) {
     showToast('Retailer Number zaroori hai!');
     return;
   }
-  const maxId = records.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
-  const assignedTeam = currentUser === 'Admin' ? document.getElementById('newTeam').value : currentUser;
   const newRec = {
-    id: maxId + 1,
-    team: assignedTeam,
-    so: document.getElementById('newSo').value.trim(),
-    retailer: retailer,
-    name: document.getElementById('newName').value.trim(),
-    cnic: document.getElementById('newCnic').value.trim(),
-    address: document.getElementById('newAddress').value.trim(),
-    bvs: document.getElementById('newBvs').value.trim(),
-    telenorUserId: document.getElementById('newTelenorUserId').value.trim(),
-    telenor: '',
-    telenorSale: '',
-    filledBy: currentUser,
-    dailyActive: false,
-    monthlyActive: false,
-    outOfStock: false
+    id: getNextId(),
+    so: document.getElementById('freshSo').value.trim(),
+    team: currentUser === 'Admin' ? document.getElementById('freshTeam').value : currentUser,
+    retailer,
+    bvs: document.getElementById('freshBvs').value.trim(),
+    telenor: document.getElementById('freshTelenor').value.trim(),
+    telenorImei: document.getElementById('freshTelenorImei').value.trim(),
+    uloadSale: document.getElementById('freshUloadSale').value.trim(),
+    telenorSale: document.getElementById('freshTelenorSale').value.trim(),
+    name: document.getElementById('freshName').value.trim(),
+    cnic: document.getElementById('freshCnic').value.trim(),
+    address: document.getElementById('freshAddress').value.trim(),
+    filledBy: document.getElementById('freshFilledBy').value.trim() || currentUser
   };
+
   records.unshift(newRec);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  closeModal('addModal');
-  renderList();
-  showToast(`Retailer #${newRec.id} Added!`);
+  closeModal('freshModal');
+  renderAll();
+  await pushRecordSync(newRec);
 }
 
-/* CHANGE PASSWORD */
-function openChangePasswordModal() {
-  document.getElementById('cpUserLabel').textContent = currentUser;
-  document.getElementById('cpOld').value = '';
-  document.getElementById('cpNew').value = '';
-  document.getElementById('cpConfirm').value = '';
-  document.getElementById('changePassModal').classList.add('open');
-}
+async function saveQuickTelenor() {
+  const retailer = document.getElementById('qTelRetailer').value.trim();
+  const telenor = document.getElementById('qTelLoad').value.trim();
+  const telenorSale = document.getElementById('qTelSale').value.trim();
+  const telenorImei = document.getElementById('qTelImei').value.trim();
+  const team = currentUser === 'Admin' ? document.getElementById('qTelTeam').value : currentUser;
 
-function saveOwnPassword() {
-  const oldP = document.getElementById('cpOld').value;
-  const newP = document.getElementById('cpNew').value.trim();
-  const confP = document.getElementById('cpConfirm').value.trim();
-  const map = getPasswords();
-
-  if (map[currentUser] !== oldP) {
-    showToast('Current password galat hai!');
+  if (!retailer) {
+    showToast('Retailer Number enter karein!');
     return;
   }
-  if (!newP || newP.length < 3) {
-    showToast('New password kam az kam 3 characters ho!');
-    return;
+
+  let existing = records.find(r => r.retailer === retailer && (currentUser === 'Admin' || r.team === currentUser));
+  if (existing) {
+    existing.telenor = telenor || existing.telenor;
+    existing.telenorSale = telenorSale || existing.telenorSale;
+    existing.telenorImei = telenorImei || existing.telenorImei;
+    existing.filledBy = currentUser;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    renderAll();
+    await pushRecordSync(existing);
+  } else {
+    const newRec = {
+      id: getNextId(),
+      so: '',
+      team,
+      retailer,
+      bvs: '',
+      telenor,
+      telenorImei,
+      uloadSale: '',
+      telenorSale,
+      name: '',
+      cnic: '',
+      address: '',
+      filledBy: currentUser
+    };
+    records.unshift(newRec);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    renderAll();
+    await pushRecordSync(newRec);
   }
-  if (newP !== confP) {
-    showToast('New password aur confirm match nahi kar rahe!');
-    return;
-  }
-  map[currentUser] = newP;
-  savePasswords(map);
-  closeModal('changePassModal');
-  showToast('Password updated successfully!');
+
+  document.getElementById('qTelRetailer').value = '';
+  document.getElementById('qTelLoad').value = '';
+  document.getElementById('qTelSale').value = '';
+  document.getElementById('qTelImei').value = '';
 }
 
-/* ADMIN DASHBOARD & PASSWORDS */
-function openAdminModal() {
-  if (currentUser !== 'Admin') {
-    showToast('Sirf Admin access kar sakta hai!');
-    return;
-  }
-  renderAdminStats();
-  renderRsoPasswords();
-  document.getElementById('adminModal').classList.add('open');
+function openEditModal(id) {
+  const r = records.find(x => Number(x.id) === Number(id));
+  if (!r) return;
+  document.getElementById('editId').value = r.id;
+  document.getElementById('modalTitle').textContent = `Edit Record #${r.id} (${r.team})`;
+  document.getElementById('viewSo').textContent = r.so || '-';
+  document.getElementById('viewRetailer').textContent = r.retailer || '-';
+  document.getElementById('inpBvs').value = r.bvs || '';
+  document.getElementById('inpTelenor').value = r.telenor || '';
+  document.getElementById('inpTelenorImei').value = r.telenorImei || '';
+  document.getElementById('inpUloadSale').value = r.uloadSale || '';
+  document.getElementById('inpTelenorSale').value = r.telenorSale || '';
+  document.getElementById('inpName').value = r.name || '';
+  document.getElementById('inpCnic').value = r.cnic || '';
+  document.getElementById('inpAddress').value = r.address || '';
+  document.getElementById('inpFilledBy').value = r.filledBy || r.team || currentUser;
+  document.getElementById('editModal').classList.add('open');
 }
 
-function renderAdminStats() {
-  const team = document.getElementById('adminTeamFilter').value;
-  const list = records.filter(r => team === 'All' || r.team === team);
-  let loadGiven = 0, paymentReturn = 0, cash = 0, bank = 0, telenorSale = 0;
-  let dailyAct = 0, monthAct = 0, oos = 0;
-  let sNormal = 0, sGolden = 0, sHlr = 0;
+async function saveRecord() {
+  const id = parseInt(document.getElementById('editId').value, 10);
+  const idx = records.findIndex(x => Number(x.id) === id);
+  if (idx === -1) return;
 
-  list.forEach(r => {
-    loadGiven += parseFloat(r.loadGiven) || 0;
-    const p = parseFloat(r.paymentReturn) || 0;
-    paymentReturn += p;
-    telenorSale += parseFloat(r.telenorSale) || 0;
-    if (r.paymentMode === 'Cash') cash += p;
-    if (r.paymentMode === 'Bank') bank += p;
-    if (r.dailyActive) dailyAct++;
-    if (r.monthlyActive) monthAct++;
-    if (r.outOfStock) oos++;
-    sNormal += parseInt(r.stockNormal) || 0;
-    sGolden += parseInt(r.stockGolden) || 0;
-    sHlr += parseInt(r.stockHlr) || 0;
-  });
+  records[idx].bvs = document.getElementById('inpBvs').value.trim();
+  records[idx].telenor = document.getElementById('inpTelenor').value.trim();
+  records[idx].telenorImei = document.getElementById('inpTelenorImei').value.trim();
+  records[idx].uloadSale = document.getElementById('inpUloadSale').value.trim();
+  records[idx].telenorSale = document.getElementById('inpTelenorSale').value.trim();
+  records[idx].name = document.getElementById('inpName').value.trim();
+  records[idx].cnic = document.getElementById('inpCnic').value.trim();
+  records[idx].address = document.getElementById('inpAddress').value.trim();
+  records[idx].filledBy = document.getElementById('inpFilledBy').value;
 
-  document.getElementById('admLoadGiven').textContent = loadGiven.toLocaleString();
-  document.getElementById('admPaymentReturn').textContent = paymentReturn.toLocaleString();
-  document.getElementById('admCash').textContent = cash.toLocaleString();
-  document.getElementById('admBank').textContent = bank.toLocaleString();
-  document.getElementById('admTelenorSale').textContent = telenorSale.toLocaleString();
-  document.getElementById('admBalance').textContent = (loadGiven - paymentReturn).toLocaleString();
-  document.getElementById('admDailyActive').textContent = dailyAct;
-  document.getElementById('admMonthlyActive').textContent = monthAct;
-  document.getElementById('admOos').textContent = oos;
-  document.getElementById('admStockNormal').textContent = sNormal;
-  document.getElementById('admStockGolden').textContent = sGolden;
-  document.getElementById('admStockHlr').textContent = sHlr;
-  document.getElementById('admTotalStock').textContent = sNormal + sGolden + sHlr;
-}
-
-function renderRsoPasswords() {
-  const map = getPasswords();
-  const container = document.getElementById('rsoPasswordList');
-  container.innerHTML = RSO_USERS.map(user => {
-    const pw = map[user] || '12345';
-    const msg = encodeURIComponent(`Assalam-o-Alaikum ${user},\nAapke Retailer Portal ke login credentials yeh hain:\n\nUsername: ${user}\nPassword: ${pw}\n\nBarah-e-karam login ke baad apna password change kar lein.`);
-    return `
-      <div class="rso-pw-row">
-        <div class="rso-pw-top">
-          <b>👤 ${user}</b>
-          <span>Pass: <span class="pw-badge">${pw}</span></span>
-        </div>
-        <div class="rso-pw-actions">
-          <button class="btn btn-secondary btn-sm" onclick="resetRsoPassword('${user}')">🔄 Reset to 12345</button>
-          <a class="btn btn-whatsapp btn-sm" style="text-decoration:none;" href="https://wa.me/?text=${msg}" target="_blank">📲 Forward (WhatsApp)</a>
-          <button class="btn btn-outline btn-sm" onclick="copyText('Username: ${user}\\nPassword: ${pw}', '${user} credentials copied!')">📋 Copy</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function resetRsoPassword(user) {
-  const map = getPasswords();
-  map[user] = '12345';
-  savePasswords(map);
-  renderRsoPasswords();
-  showToast(`${user} password reset to 12345!`);
-}
-
-function resetDailyStatus() {
-  records.forEach(r => { r.dailyActive = false; });
   localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  renderAdminStats();
-  renderList();
-  showToast('Daily Active flags reset!');
+  closeModal('editModal');
+  renderAll();
+  await pushRecordSync(records[idx]);
 }
 
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
 }
 
+// Password Management
+function openPasswordModal() {
+  document.getElementById('pwdAccountName').textContent = currentUser;
+  document.getElementById('pwdCurrent').value = '';
+  document.getElementById('pwdNew').value = '';
+  document.getElementById('pwdConfirm').value = '';
+  showBanner('pwdError', '');
+  document.getElementById('passwordModal').classList.add('open');
+}
+
+function changeOwnPassword() {
+  const cur = document.getElementById('pwdCurrent').value;
+  const nw = document.getElementById('pwdNew').value.trim();
+  const cfm = document.getElementById('pwdConfirm').value.trim();
+  if (passwords[currentUser] !== cur) {
+    showBanner('pwdError', 'Current password ghalat hai.');
+    return;
+  }
+  if (nw.length < 3) {
+    showBanner('pwdError', 'New password kam az kam 3 characters ka hona chahiye.');
+    return;
+  }
+  if (nw !== cfm) {
+    showBanner('pwdError', 'New password aur Confirm password match nahi kar rahe.');
+    return;
+  }
+  passwords[currentUser] = nw;
+  localStorage.setItem(PWD_KEY, JSON.stringify(passwords));
+  closeModal('passwordModal');
+  showToast('Password updated successfully!');
+}
+
+function openAdminSettingsModal() {
+  document.getElementById('adminOnlyPanel').classList.toggle('hidden', currentUser !== 'Admin');
+  if (currentUser === 'Admin') {
+    renderRsoPasswords();
+  }
+  document.getElementById('adminModal').classList.add('open');
+}
+
+function renderRsoPasswords() {
+  const box = document.getElementById('rsoPasswordList');
+  box.innerHTML = TEAMS.map(team => {
+    const pwd = passwords[team] || '12345';
+    const waText = encodeURIComponent(`Assalam-o-Alaikum ${team},\nRetailer Portal (v3) Login Details:\nAccount: ${team}\nPassword: ${pwd}`);
+    return `
+      <div class="rso-row">
+        <div class="rso-row-top">
+          <b>${escapeHtml(team)}</b>
+          <span style="font-family:monospace; background:#e2e8f0; padding:2px 8px; border-radius:6px; font-size:12px;">${escapeHtml(pwd)}</span>
+        </div>
+        <div class="rso-btns">
+          <button class="btn btn-outline" onclick="copyTextFallback('${escapeHtml(pwd)}', '${escapeHtml(team)} password copied!')">📋 Copy</button>
+          <button class="btn btn-secondary" onclick="resetRsoPassword('${escapeHtml(team)}')">↩️ Reset 12345</button>
+          <a class="btn btn-wa" style="text-decoration:none;" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener">💬 WhatsApp</a>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function resetRsoPassword(team) {
+  passwords[team] = '12345';
+  localStorage.setItem(PWD_KEY, JSON.stringify(passwords));
+  renderRsoPasswords();
+  showToast(`${team} password reset to 12345`);
+}
+
+function bulkImportJSON(replaceAll) {
+  const raw = document.getElementById('bulkJsonInput').value.trim();
+  if (!raw) {
+    showToast('Pehle JSON array paste karein');
+    return;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      showToast('Invalid JSON: Array [ ... ] required');
+      return;
+    }
+    const normalized = parsed.map((r, i) => ({
+      id: Number(r.id) || (i + 1),
+      so: String(r.so || ''),
+      team: String(r.team || 'OFFICE'),
+      retailer: String(r.retailer || ''),
+      bvs: String(r.bvs || ''),
+      telenor: String(r.telenor || ''),
+      telenorImei: String(r.telenorImei || r.telenor_imei || ''),
+      uloadSale: String(r.uloadSale || r.uload_sale || ''),
+      telenorSale: String(r.telenorSale || r.telenor_sale || ''),
+      name: String(r.name || ''),
+      cnic: String(r.cnic || ''),
+      address: String(r.address || ''),
+      filledBy: String(r.filledBy || r.filled_by || '')
+    }));
+
+    if (replaceAll) {
+      records = normalized;
+    } else {
+      normalized.forEach(item => {
+        const idx = records.findIndex(x => Number(x.id) === item.id);
+        if (idx !== -1) records[idx] = { ...records[idx], ...item };
+        else records.push(item);
+      });
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    document.getElementById('bulkJsonInput').value = '';
+    renderAll();
+    closeModal('adminModal');
+    showToast(`✅ Imported ${normalized.length} records!`);
+  } catch (e) {
+    showToast('JSON parse error! Format check karein.');
+  }
+}
+
+// Supabase Sync
+function toSupabaseRow(r) {
+  return {
+    id: Number(r.id),
+    so: r.so || '',
+    team: r.team || '',
+    retailer: r.retailer || '',
+    bvs: r.bvs || '',
+    telenor: r.telenor || '',
+    telenor_imei: r.telenorImei || '',
+    uload_sale: r.uloadSale || '',
+    telenor_sale: r.telenorSale || '',
+    name: r.name || '',
+    cnic: r.cnic || '',
+    address: r.address || '',
+    filled_by: r.filledBy || '',
+    updated_at: new Date().toISOString()
+  };
+}
+
+function fromSupabaseRow(row) {
+  return {
+    id: Number(row.id),
+    so: row.so || '',
+    team: row.team || '',
+    retailer: row.retailer || '',
+    bvs: row.bvs || '',
+    telenor: row.telenor || '',
+    telenorImei: row.telenor_imei || '',
+    uloadSale: row.uload_sale || '',
+    telenorSale: row.telenor_sale || '',
+    name: row.name || '',
+    cnic: row.cnic || '',
+    address: row.address || '',
+    filledBy: row.filled_by || ''
+  };
+}
+
+async function pushRecordSync(rec) {
+  const { url, key } = getSbConfig();
+  if (!url || !key) {
+    showToast('Saved locally!');
+    updateSyncBadge();
+    return;
+  }
+
+  const pending = getPendingIds();
+  pending.push(Number(rec.id));
+  setPendingIds(pending);
+  updateSyncBadge();
+
+  if (!navigator.onLine) {
+    showToast('Offline! Saved locally, syncs when online.');
+    return;
+  }
+
+  const ok = await upsertToSupabase([rec]);
+  if (ok) {
+    setPendingIds(getPendingIds().filter(x => Number(x) !== Number(rec.id)));
+    updateSyncBadge();
+    showToast('Saved & Synced Online!');
+  } else {
+    showToast('Saved locally (Sync queued)');
+  }
+}
+
+async function upsertToSupabase(recordList) {
+  const { url, key } = getSbConfig();
+  if (!url || !key || !navigator.onLine) return false;
+  try {
+    const res = await fetch(`${url}/rest/v1/retailers?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        'apikey': key,
+        'Authorization': `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify(recordList.map(toSupabaseRow))
+    });
+    if (!res.ok) {
+      lastSyncError = `Error ${res.status}: ${await res.text()}`;
+      return false;
+    }
+    lastSyncError = '';
+    return true;
+  } catch (err) {
+    lastSyncError = err.message || 'Network error';
+    return false;
+  }
+}
+
+async function syncPendingToCloud() {
+  const pendingIds = getPendingIds();
+  if (pendingIds.length === 0 || !navigator.onLine) return;
+  const toSync = records.filter(r => pendingIds.includes(Number(r.id)));
+  if (toSync.length === 0) return;
+  const ok = await upsertToSupabase(toSync);
+  if (ok) {
+    setPendingIds([]);
+    updateSyncBadge();
+  }
+}
+
+async function syncFromCloud() {
+  const { url, key } = getSbConfig();
+  if (!url || !key || !navigator.onLine) return false;
+  try {
+    const res = await fetch(`${url}/rest/v1/retailers?select=*`, {
+      headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+    });
+    if (!res.ok) {
+      lastSyncError = `Error ${res.status}: ${await res.text()}`;
+      return false;
+    }
+    lastSyncError = '';
+    const data = await res.json();
+    const pendingIds = getPendingIds();
+    if (Array.isArray(data)) {
+      data.forEach(row => {
+        const mapped = fromSupabaseRow(row);
+        if (pendingIds.includes(mapped.id)) return;
+        const idx = records.findIndex(r => Number(r.id) === mapped.id);
+        if (idx !== -1) records[idx] = { ...records[idx], ...mapped };
+        else records.push(mapped);
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      renderAll();
+    }
+    return true;
+  } catch (e) {
+    lastSyncError = e.message || 'Network error';
+    return false;
+  }
+}
+
 function openSetupModal() {
-  if (currentUser !== 'Admin') return;
+  const { url, key } = getSbConfig();
+  document.getElementById('sbUrlInput').value = url;
+  document.getElementById('sbKeyInput').value = key;
+  showBanner('syncModalError', '');
   document.getElementById('setupModal').classList.add('open');
 }
 
 function saveSupabaseConfig() {
   const url = document.getElementById('sbUrlInput').value.trim();
   const key = document.getElementById('sbKeyInput').value.trim();
-  if (url && key) {
-    localStorage.setItem(SB_URL_KEY, url);
-    localStorage.setItem(SB_KEY_KEY, key);
-    updateSyncBadge();
-    closeModal('setupModal');
-    showToast('Supabase Saved!');
+  if (!url || !key) {
+    showBanner('syncModalError', 'Supabase URL aur Anon Key dono enter karein.');
+    return;
   }
+  localStorage.setItem(SB_URL_KEY, url);
+  localStorage.setItem(SB_KEY_KEY, key);
+  updateSyncBadge();
+  closeModal('setupModal');
+  showToast('Supabase Connected!');
+  syncPendingToCloud().then(() => syncFromCloud());
 }
 
-function syncNow() {
-  showToast('Local data refreshed!');
-  renderList();
+function disconnectSupabase() {
+  localStorage.removeItem(SB_URL_KEY);
+  localStorage.removeItem(SB_KEY_KEY);
+  document.getElementById('sbUrlInput').value = '';
+  document.getElementById('sbKeyInput').value = '';
+  updateSyncBadge();
+  closeModal('setupModal');
+  showToast('Switched to Local Only mode');
+}
+
+async function syncNow() {
+  const { url, key } = getSbConfig();
+  if (!url || !key) {
+    renderAll();
+    showToast('Local data refreshed!');
+    return;
+  }
+  showToast('Syncing with Supabase...');
+  await syncPendingToCloud();
+  const ok = await syncFromCloud();
+  if (ok) showToast('✅ Live Data Updated!');
+  else showToast(lastSyncError ? `Sync failed: ${lastSyncError}` : 'Offline / Sync queued');
 }
 
 function copySupabaseSQL() {
-  const sql = `ALTER TABLE retailers
-  ADD COLUMN IF NOT EXISTS load_given TEXT,
-  ADD COLUMN IF NOT EXISTS payment_return TEXT,
-  ADD COLUMN IF NOT EXISTS payment_mode TEXT,
-  ADD COLUMN IF NOT EXISTS payment_note TEXT,
-  ADD COLUMN IF NOT EXISTS serving_date TEXT,
-  ADD COLUMN IF NOT EXISTS daily_active BOOLEAN DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS monthly_active BOOLEAN DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS out_of_stock BOOLEAN DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS device_type TEXT,
-  ADD COLUMN IF NOT EXISTS telenor_user_id TEXT,
-  ADD COLUMN IF NOT EXISTS telenor_sale TEXT,
-  ADD COLUMN IF NOT EXISTS stock_normal TEXT,
-  ADD COLUMN IF NOT EXISTS stock_golden TEXT,
-  ADD COLUMN IF NOT EXISTS stock_hlr TEXT,
-  ADD COLUMN IF NOT EXISTS stock_other TEXT;`;
-  copyText(sql, 'SQL Code Copied!');
+  const sql = `CREATE TABLE IF NOT EXISTS retailers (
+  id BIGINT PRIMARY KEY,
+  so TEXT,
+  team TEXT,
+  retailer TEXT,
+  bvs TEXT,
+  telenor TEXT,
+  telenor_imei TEXT,
+  uload_sale TEXT,
+  telenor_sale TEXT,
+  name TEXT,
+  cnic TEXT,
+  address TEXT,
+  filled_by TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE retailers ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow public read write" ON retailers
+FOR ALL USING (true) WITH CHECK (true);`;
+  copyTextFallback(sql, 'SQL Code Copied!');
+}
+
+// CSV Exports
+function downloadCSV(filename, headers, rows) {
+  const csvLines = [headers.join(',')];
+  rows.forEach(r => {
+    csvLines.push(r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','));
+  });
+  const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  showToast(`Exported ${filename}`);
 }
 
 function exportCSV() {
-  const isAdmin = currentUser === 'Admin';
-  const exportList = isAdmin ? records : records.filter(r => r.team === currentUser);
-  const headers = ['ID','Team','SO','Retailer','Name','CNIC','Address','Ufone BVS','Device Type','Load Given','Payment Return','Payment Mode','Serving Date','Payment Note','Daily Active','Monthly Active','Out of Stock','Normal SIM','Golden No','HLR','Other Stock','Uload Sale','Filled By'];
-  const csvRows = [headers.join(',')];
-  exportList.forEach(r => {
-    const row = [
-      r.id, r.team, r.so, r.retailer, r.name, r.cnic, r.address, r.bvs, r.deviceType || '',
-      r.loadGiven || '', r.paymentReturn || '', r.paymentMode || '', r.servingDate || '', r.paymentNote || '',
-      r.dailyActive ? 'Yes' : 'No', r.monthlyActive ? 'Yes' : 'No', r.outOfStock ? 'Yes' : 'No',
-      r.stockNormal || '', r.stockGolden || '', r.stockHlr || '', r.stockOther || '',
-      r.uloadSale || '', r.filledBy || ''
-    ].map(v => '"' + String(v || '').replace(/"/g, '""') + '"');
-    csvRows.push(row.join(','));
-  });
-  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `ufone_retailer_report_${currentUser}.csv`;
-  a.click();
-  showToast('Ufone / Retailer CSV Exported!');
+  const headers = ['ID', 'Team', 'SO', 'Retailer', 'BVS User ID', 'Telenor Load', 'Telenor BVS IMEI', 'Uload Sale', 'Telenor Load Sale', 'Name', 'CNIC', 'Address', 'Filled By'];
+  const rows = getVisibleRecords().map(r => [
+    r.id, r.team, r.so, r.retailer, r.bvs, r.telenor, r.telenorImei || '', r.uloadSale || '', r.telenorSale || '', r.name, r.cnic, r.address, r.filledBy || ''
+  ]);
+  downloadCSV('retailer_data_v3_export.csv', headers, rows);
 }
 
 function exportTelenorCSV() {
-  const isAdmin = currentUser === 'Admin';
-  const exportList = (isAdmin ? records : records.filter(r => r.team === currentUser)).filter(hasTelenorData);
-  const headers = ['ID','Team','SO','Retailer','Name','Telenor User ID','Telenor BVS IMEI','Telenor Load/No','Telenor Load Sale (Rs)','Serving Date','Filled By'];
-  const csvRows = [headers.join(',')];
-  exportList.forEach(r => {
-    const row = [
-      r.id, r.team, r.so, r.retailer, r.name, r.telenorUserId || '', r.telenorImei || '',
-      r.telenor || '', r.telenorSale || '0', r.servingDate || '', r.filledBy || ''
-    ].map(v => '"' + String(v || '').replace(/"/g, '""') + '"');
-    csvRows.push(row.join(','));
-  });
-  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `telenor_load_sale_report_${currentUser}.csv`;
-  a.click();
-  showToast('Telenor Load Sale CSV Exported!');
+  const headers = ['ID', 'Team', 'Retailer', 'Telenor Load', 'Telenor Load Sale', 'Telenor BVS IMEI', 'Name', 'Filled By'];
+  const rows = getVisibleRecords()
+    .filter(r => r.telenor || r.telenorSale || r.telenorImei)
+    .map(r => [r.id, r.team, r.retailer, r.telenor || '', r.telenorSale || '', r.telenorImei || '', r.name || '', r.filledBy || '']);
+  downloadCSV('telenor_load_sale_export.csv', headers, rows);
 }
 
 init();
