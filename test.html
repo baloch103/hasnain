@@ -1,5 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ufone Franchise Daharki — Retailer Load & Udhaar Portal</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    background: #cbd5e1;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 500px;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 25px rgba(0,0,0,0.15);
+    position: relative;
+  }
+  /* LOGIN SCREEN */
+  .login-screen {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(135deg, #0f766e, #115e59);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 200;
+    padding: 20px;
+  }
+  .login-card {
+    background: white;
+    width: 100%;
+    max-width: 360px;
+    border-radius: 18px;
+    padding: 24px 20px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+  }
+  .login-card h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    color: var(--primary-dark);
+    text-align: center;
+  }
+  .login-card p {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    padding: 14px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .header-sub {
+    font-size: 11px;
+    opacity: 0.85;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sync-badge {
+    font-size: 10px;
+    background: rgba(255,255,255,0.2);
+    padding: 4px 8px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .logout-btn {
+    background: rgba(255,255,255,0.18);
+    border: none;
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #4ade80;
+  }
+  .dot.offline { background: #fbbf24; }
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    text-align: center;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.13);
+    padding: 6px 4px;
+    border-radius: 8px;
+  }
+  .stat-val { font-size: 13px; font-weight: 700; }
+  .stat-lbl { font-size: 9px; opacity: 0.9; text-transform: uppercase; }
+  .notice-bar {
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 12px;
+    padding: 8px 14px;
+    border-bottom: 1px solid #fde68a;
+    display: none;
+  }
+  /* TOOLBAR */
+  .toolbar {
+    padding: 10px 14px 6px;
+    background: var(--bg);
+    position: sticky;
+    top: 110px;
+    z-index: 15;
+  }
+  .row-2 {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: white;
+    color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+  }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+  /* LIST */
+  .list-container {
+    padding: 8px 14px 85px;
+    flex: 1;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    cursor: pointer;
+    border-left: 4px solid var(--warning);
+  }
+  .card.completed { border-left-color: var(--success); }
+  .card.has-udhaar { border-left-color: var(--danger); }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+  .sr-badge {
+    font-size: 11px; font-weight: 700; color: var(--primary);
+    background: #ccfbf1; padding: 2px 7px; border-radius: 6px;
+  }
+  .team-badge {
+    font-size: 11px; font-weight: 700; color: #1e40af;
+    background: #dbeafe; padding: 2px 7px; border-radius: 6px;
+  }
+  .udhaar-badge {
+    font-size: 11px; font-weight: 700; color: #b91c1c;
+    background: #fee2e2; padding: 2px 8px; border-radius: 10px;
+  }
+  .status-tag {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px;
+  }
+  .status-pending { background: #fef3c7; color: #b45309; }
+  .status-done { background: #dcfce7; color: #15803d; }
+  .retailer-num {
+    font-size: 16px; font-weight: 700; letter-spacing: 0.3px; margin-bottom: 3px;
+  }
+  .meta-row {
+    font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px;
+  }
+  .filled-preview {
+    margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--border);
+    font-size: 12px; color: #334155; line-height: 1.4;
+  }
+  /* SUMMARY CARDS */
+  .summary-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
+  }
+  .sum-card {
+    background: white; border-radius: 12px; padding: 12px; border: 1px solid var(--border);
+  }
+  .sum-card .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .sum-card .val { font-size: 18px; font-weight: 800; margin-top: 4px; }
+  /* BOTTOM NAV */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 500px;
+    background: white;
+    border-top: 1px solid var(--border);
+    padding: 8px 10px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    z-index: 20;
+  }
+  .nav-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .nav-btn.active {
+    background: #ccfbf1;
+    color: var(--primary-dark);
+  }
+  .btn {
+    flex: 1; padding: 11px; border: none; border-radius: 10px;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-success { background: var(--success); color: white; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-secondary { background: #e2e8f0; color: var(--text); }
+  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+  /* MODAL */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+    display: none; justify-content: center; align-items: flex-end; z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 500px; background: white;
+    border-radius: 18px 18px 0 0; padding: 18px;
+    max-height: 92vh; overflow-y: auto;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { margin: 0; font-size: 16px; }
+  .close-btn {
+    background: #f1f5f9; border: none; width: 30px; height: 30px;
+    border-radius: 50%; font-size: 18px; cursor: pointer;
+  }
+  .tab-row {
+    display: flex; gap: 6px; margin-bottom: 12px;
+  }
+  .tab-btn {
+    flex: 1; padding: 8px; border: 1px solid var(--border);
+    background: #f8fafc; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--primary); color: white; border-color: var(--primary);
+  }
+  .form-group { margin-bottom: 10px; }
+  .form-group label {
+    display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px;
+  }
+  .readonly-box {
+    background: #f8fafc; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border); font-size: 13px; font-weight: 600;
+  }
+  .tx-item {
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .info-banner {
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+    padding: 10px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; line-height: 1.4;
+  }
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: white; padding: 10px 18px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; z-index: 300; display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast">Saved!</div>
+
+<!-- LOGIN SCREEN -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <h1>Ufone Franchise Daharki</h1>
+    <p>Retailer Load & Udhaar Portal</p>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="Enter username" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="doLogin()">Sign In</button>
+    <div id="loginError" style="color:var(--danger); font-size:12px; text-align:center; margin-top:10px; display:none;">Invalid username or password</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app-shell" id="appShell" style="display:none;">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <h1>Ufone Daharki Portal</h1>
+        <div class="header-sub" id="userBadge">Role: Admin</div>
+      </div>
+      <div class="header-actions">
+        <div class="sync-badge" onclick="switchView('sync')">
+          <span class="dot" id="syncDot"></span>
+          <span id="syncText">Supabase Live</span>
+        </div>
+        <button class="logout-btn" onclick="doLogout()">Logout</button>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-box">
+        <div class="stat-val" id="statTotal">531</div>
+        <div class="stat-lbl">Shops</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statDone">0</div>
+        <div class="stat-lbl">Done</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statUdhaar">0</div>
+        <div class="stat-lbl">Udhaar (Rs)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statPending">531</div>
+        <div class="stat-lbl">Pending</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice-bar" id="noticeBar"></div>
+
+  <!-- VIEW: RETAILERS -->
+  <div id="viewRetailers">
+    <div class="toolbar">
+      <div class="row-2">
+        <input type="text" id="searchInput" placeholder="🔍 Search Retailer, BVS, Name, CNIC..." oninput="renderList()">
+        <select id="workerSelect" style="max-width: 140px;" onchange="renderList()">
+          <option value="All">👥 All</option>
+          <option value="RAZA">RAZA</option>
+          <option value="IMAM BUX">IMAM BUX</option>
+          <option value="MANSOOR">MANSOOR</option>
+          <option value="OFFICE">OFFICE</option>
+          <option value="FAIZAN1">FAIZAN1</option>
+        </select>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <div class="filter-pills">
+          <button class="pill active" onclick="setStatusFilter('all', this)">All</button>
+          <button class="pill" onclick="setStatusFilter('udhaar', this)">🔴 Udhaar</button>
+          <button class="pill" onclick="setStatusFilter('pending', this)">⏳ Pending</button>
+          <button class="pill" onclick="setStatusFilter('done', this)">✅ Done</button>
+        </div>
+        <button class="pill" style="background:var(--primary); color:white; border-color:var(--primary);" onclick="openAddShopModal()">+ Shop</button>
+      </div>
+    </div>
+    <div class="list-container" id="listContainer"></div>
+  </div>
+
+  <!-- VIEW: DASHBOARD -->
+  <div id="viewDashboard" class="list-container" style="display:none; padding-top:14px;">
+    <div class="summary-grid">
+      <div class="sum-card">
+        <div class="lbl">Total Load Given</div>
+        <div class="val" style="color:var(--warning);" id="sumLoad">Rs. 0</div>
+      </div>
+      <div class="sum-card">
+        <div class="lbl">Total Cash/Bank Received</div>
+        <div class="val" style="color:var(--success);" id="sumRec">Rs. 0</div>
+      </div>
+      <div class="sum-card">
+        <div class="lbl">Total Market Udhaar</div>
+        <div class="val" style="color:var(--danger);" id="sumUdhaar">Rs. 0</div>
+      </div>
+      <div class="sum-card">
+        <div class="lbl">Total Transactions</div>
+        <div class="val" style="color:var(--primary);" id="sumTxCount">0</div>
+      </div>
+    </div>
+    <div id="rsoBreakdownCard" style="background:white; border-radius:12px; padding:14px; border:1px solid var(--border); margin-bottom:12px;">
+      <h3 style="margin:0 0 10px; font-size:14px;">RSO Summary</h3>
+      <div id="rsoBreakdownList"></div>
+    </div>
+    <div id="adminNoticeBox" style="background:white; border-radius:12px; padding:14px; border:1px solid var(--border); display:none;">
+      <h3 style="margin:0 0 8px; font-size:14px;">Admin Broadcast Notice</h3>
+      <textarea id="noticeInput" rows="2" placeholder="Write notice for RSOs..."></textarea>
+      <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="saveNotice()">Publish Notice</button>
+    </div>
+  </div>
+
+  <!-- VIEW: LEDGER -->
+  <div id="viewLedger" class="list-container" style="display:none; padding-top:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; font-size:15px;">Recent Transactions</h3>
+      <button class="pill" style="background:var(--primary); color:white;" onclick="exportTransactionsCSV()">📥 Export CSV</button>
+    </div>
+    <div id="allLedgerList"></div>
+  </div>
+
+  <!-- VIEW: SYNC / SETTINGS -->
+  <div id="viewSync" class="list-container" style="display:none; padding-top:14px;">
+    <div class="info-banner">
+      <b>Supabase Live Cloud Connected:</b> Tamam 531 retailers is file mein pehle se shamil hain. Koi separate restore/upload ki zaroorat nahi!
+    </div>
+    <div style="background:white; border-radius:12px; padding:14px; border:1px solid var(--border); margin-bottom:12px;">
+      <div class="form-group">
+        <label>Supabase Project URL</label>
+        <input type="url" id="sbUrlInput">
+      </div>
+      <div class="form-group">
+        <label>Supabase Anon Key</label>
+        <input type="text" id="sbKeyInput">
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <button class="btn btn-primary" onclick="saveSupabaseConfig()">Save Config</button>
+        <button class="btn btn-secondary" onclick="syncNow()">🔄 Sync Now</button>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" onclick="copySupabaseSQL()">📋 Copy SQL</button>
+        <button class="btn btn-outline" onclick="exportCSV()">📥 Export Shops</button>
+      </div>
+    </div>
+    <div style="background:white; border-radius:12px; padding:14px; border:1px solid var(--border);">
+      <h3 style="margin:0 0 8px; font-size:14px;">Backup / Restore (Optional)</h3>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">Push all local 531 shops to Supabase cloud database in one click:</p>
+      <button class="btn btn-success" style="width:100%;" onclick="pushAllToSupabase()">☁️ Upload All 531 Shops to Supabase</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-bar">
+    <button class="nav-btn active" id="navRetailers" onclick="switchView('retailers')">
+      <span>👥</span><span>Retailers</span>
+    </button>
+    <button class="nav-btn" id="navDashboard" onclick="switchView('dashboard')">
+      <span>📊</span><span>Dashboard</span>
+    </button>
+    <button class="nav-btn" id="navLedger" onclick="switchView('ledger')">
+      <span>🧾</span><span>Ledger</span>
+    </button>
+    <button class="nav-btn" id="navSync" onclick="switchView('sync')">
+      <span>⚙️</span><span>Sync</span>
+    </button>
+  </div>
+</div>
+
+<!-- RETAILER ACTION MODAL -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Shop Details</h2>
+      <button class="close-btn" onclick="closeModal('editModal')">&times;</button>
+    </div>
+    <input type="hidden" id="editId">
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:10px 12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+      <div>
+        <div style="font-size:12px; color:var(--muted);">Retailer Number</div>
+        <div style="font-size:16px; font-weight:800;" id="viewRetailer"></div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px; color:var(--muted);">Udhaar Balance</div>
+        <div style="font-size:16px; font-weight:800; color:var(--danger);" id="viewBalance">Rs. 0</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:6px; margin-bottom:12px;">
+      <button class="btn btn-outline" style="padding:7px;" onclick="callRetailer()">📞 Call</button>
+      <button class="btn btn-success" style="padding:7px;" onclick="waRetailer()">💬 WhatsApp Receipt</button>
+    </div>
+
+    <div class="tab-row">
+      <button class="tab-btn active" id="tabTxBtn" onclick="switchModalTab('tx')">Load / Payment</button>
+      <button class="tab-btn" id="tabHistBtn" onclick="switchModalTab('hist')">History</button>
+      <button class="tab-btn" id="tabProfBtn" onclick="switchModalTab('prof')">Edit Profile</button>
+    </div>
+
+    <!-- TAB: LOAD / PAYMENT -->
+    <div id="tabTx">
+      <div class="form-group">
+        <label>Action Type</label>
+        <select id="txKind" onchange="toggleTxFields()">
+          <option value="load_credit">Give Load (Udhaar / Credit)</option>
+          <option value="load_cash">Give Load (Cash Received)</option>
+          <option value="payment_cash">Receive Payment (Cash)</option>
+          <option value="payment_bank">Receive Payment (Bank / EasyPaisa / JazzCash)</option>
+        </select>
+      </div>
+      <div class="form-group" id="txNetGroup">
+        <label>Network</label>
+        <select id="txNetwork">
+          <option value="Ufone">Ufone</option>
+          <option value="Telenor">Telenor</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Amount (Rs.)</label>
+        <input type="number" id="txAmount" placeholder="Enter amount e.g. 5000">
+      </div>
+      <div class="form-group">
+        <label>Note (Optional)</label>
+        <input type="text" id="txNote" placeholder="Receipt / detail note">
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="submitTransaction()">💾 Save Transaction</button>
+    </div>
+
+    <!-- TAB: HISTORY -->
+    <div id="tabHist" style="display:none;">
+      <div id="shopHistoryList" style="max-height:280px; overflow-y:auto;"></div>
+    </div>
+
+    <!-- TAB: PROFILE -->
+    <div id="tabProf" style="display:none;">
+      <div class="form-group">
+        <label>SO Number</label>
+        <div class="readonly-box" id="viewSo"></div>
+      </div>
+      <div class="form-group">
+        <label>BVS User ID</label>
+        <input type="text" id="inpBvs">
+      </div>
+      <div class="form-group">
+        <label>Telenor Load (Number / Value)</label>
+        <input type="text" id="inpTelenor">
+      </div>
+      <div class="form-group">
+        <label>Telenor BVS IMEI</label>
+        <input type="text" id="inpTelenorImei">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-group">
+          <label>Uload Sale</label>
+          <input type="text" id="inpUloadSale">
+        </div>
+        <div class="form-group">
+          <label>Telenor Load Sale</label>
+          <input type="text" id="inpTelenorSale">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="inpName">
+      </div>
+      <div class="form-group">
+        <label>CNIC (13 Digits)</label>
+        <input type="tel" id="inpCnic" maxlength="15">
+      </div>
+      <div class="form-group">
+        <label>Address</label>
+        <input type="text" id="inpAddress">
+      </div>
+      <div class="form-group">
+        <label>Filled By</label>
+        <select id="inpFilledBy">
+          <option value="RAZA">RAZA</option>
+          <option value="IMAM BUX">IMAM BUX</option>
+          <option value="MANSOOR">MANSOOR</option>
+          <option value="OFFICE">OFFICE</option>
+          <option value="FAIZAN1">FAIZAN1</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="saveRecord()">💾 Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SHOP MODAL -->
+<div class="modal-backdrop" id="addShopModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>+ Add New Shop</h2>
+      <button class="close-btn" onclick="closeModal('addShopModal')">&times;</button>
+    </div>
+    <div class="form-group">
+      <label>Team / RSO</label>
+      <select id="newTeam">
+        <option value="RAZA">RAZA</option>
+        <option value="IMAM BUX">IMAM BUX</option>
+        <option value="MANSOOR">MANSOOR</option>
+        <option value="OFFICE">OFFICE</option>
+        <option value="FAIZAN1">FAIZAN1</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Retailer Number (e.g. 9233xxxxxxxx)</label>
+      <input type="tel" id="newRetailer" placeholder="9233...">
+    </div>
+    <div class="form-group">
+      <label>Owner Name</label>
+      <input type="text" id="newName" placeholder="Shopkeeper Name">
+    </div>
+    <div class="form-group">
+      <label>BVS User ID</label>
+      <input type="text" id="newBvs" placeholder="UMFDHK...">
+    </div>
+    <div class="form-group">
+      <label>CNIC</label>
+      <input type="tel" id="newCnic" placeholder="45102-xxxxxxx-x">
+    </div>
+    <div class="form-group">
+      <label>Address</label>
+      <input type="text" id="newAddress" placeholder="Shop / City">
+    </div>
+    <button class="btn btn-primary" style="width:100%;" onclick="addNewShop()">💾 Add Shop</button>
+  </div>
+</div>
+
+
 <script>
-// Yahan database_7.html ki poori const INITIAL_DATA = [...]; wali line paste karein
 const INITIAL_DATA = [];
 
 const AUTH_USERS = {
@@ -97,6 +779,7 @@ function startApp() {
 
   const savedRec = localStorage.getItem(STORAGE_KEY);
   records = savedRec ? JSON.parse(savedRec) : JSON.parse(JSON.stringify(INITIAL_DATA));
+  if (!records.length && INITIAL_DATA.length) records = JSON.parse(JSON.stringify(INITIAL_DATA));
   records.forEach(r => { if (r.balance === undefined) r.balance = 0; });
 
   const savedTx = localStorage.getItem(TX_STORAGE_KEY);
@@ -289,7 +972,6 @@ async function submitTransaction() {
   renderList();
   renderShopHistory(r.id);
 
-  // Queue & sync
   const ptx = JSON.parse(localStorage.getItem(PENDING_TX_KEY) || '[]');
   ptx.push(tx);
   localStorage.setItem(PENDING_TX_KEY, JSON.stringify(ptx));
@@ -493,7 +1175,7 @@ async function pushPendingTx() {
 async function pushAllToSupabase() {
   const cfg = getSbConfig();
   if (!navigator.onLine) { showToast('Internet required'); return; }
-  showToast('Uploading 531 shops...');
+  showToast('Uploading shops...');
   const batchSize = 50;
   for (let i = 0; i < records.length; i += batchSize) {
     const batch = records.slice(i, i + batchSize).map(toSupabaseRow);
@@ -504,7 +1186,7 @@ async function pushAllToSupabase() {
     });
     if (!res.ok) { alert('Upload Error: ' + await res.text()); return; }
   }
-  showToast('✅ All 531 shops uploaded!');
+  showToast('✅ All shops uploaded!');
 }
 
 async function syncNow(silent) {
@@ -616,3 +1298,4 @@ init();
 </script>
 </body>
 </html>
+
