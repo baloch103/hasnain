@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Ufone Daharki — DSO SIM, HLR, MNP & Ledger Portal v3</title>
+<title>Ufone Daharki — DSO SIM, HLR, MNP & Ledger Portal v4</title>
 <style>
   :root {
     --primary: #0f766e;
@@ -103,7 +103,7 @@
 <div class="login-screen" id="loginScreen">
   <div class="login-card">
     <h1>DSO SIM & HLR Portal</h1>
-    <p>Ufone Franchise Daharki — v3</p>
+    <p>Ufone Franchise Daharki — v4</p>
     <div class="form-group">
       <label>Username / يوزرنيم</label>
       <input type="text" id="loginUser" placeholder="admin يا DSO username" autocomplete="off">
@@ -129,7 +129,7 @@
         <div class="header-sub" id="userBadge">Admin</div>
       </div>
       <div class="header-actions">
-        <div class="sync-badge" onclick="syncAll(false)">
+        <div class="sync-badge" onclick="flushQueueAndSync(false)">
           <span class="dot" id="syncDot"></span><span id="syncLabel">Supabase</span>
         </div>
         <button class="logout-btn" onclick="doLogout()">Logout</button>
@@ -185,6 +185,7 @@
         <button class="btn btn-primary btn-sm" onclick="openSingleSimModal()">+ SIM</button>
         <button class="btn btn-purple btn-sm" onclick="openHlrModal()">+ HLR</button>
         <button class="btn btn-success btn-sm" onclick="openBulkSimModal()">📋 Bulk</button>
+        <button class="btn btn-outline btn-sm" onclick="exportExcelXLS('stock')">📊 Excel</button>
       </div>
     </div>
     <div class="row-2" style="margin-bottom:8px;">
@@ -208,6 +209,7 @@
       <h3 style="margin:0; font-size:15px;">ليڊجر / کاتو</h3>
       <div class="row-flex">
         <button class="btn btn-primary btn-sm" id="addLedgerBtn" onclick="openLedgerModal()">+ انٽري</button>
+        <button class="btn btn-success btn-sm" onclick="exportExcelXLS('ledger')">📊 Excel</button>
         <button class="btn btn-outline btn-sm" onclick="exportLedgerCSV()">CSV</button>
       </div>
     </div>
@@ -229,18 +231,22 @@
   <!-- VIEW: SYNC / SQL -->
   <div id="viewSync" class="container" style="display:none;">
     <div class="info-banner">
-      <b>Live Hosting Tip:</b> هن فائل کي <code>index.html</code> رکي GitHub Pages / Netlify Drop / Cloudflare Pages تي اپلوڊ ڪريو. پوءِ هيٺان SQL Supabase SQL Editor ۾ Run ڪريو.
+      <b>Offline Queue Active:</b> آف لائن حالت ۾ سڀ Save / Edit / Transfer / Delete ڪم لوڪل Queue ۾ محفوظ ٿين ٿا ۽ آن لائن ٿيندي ئي خودڪار Supabase سان Sync ٿين ٿا.
     </div>
     <div class="card">
       <div class="form-group"><label>Supabase Project URL</label><input type="url" id="sbUrlInput"></div>
       <div class="form-group"><label>Supabase Anon Key</label><input type="text" id="sbKeyInput"></div>
       <div class="row-2" style="margin-bottom:8px;">
         <button class="btn btn-primary" onclick="saveSbConfig()">Save & Test</button>
-        <button class="btn btn-secondary" onclick="syncAll(false)">🔄 Sync Now</button>
+        <button class="btn btn-secondary" onclick="flushQueueAndSync(false)">🔄 Sync & Queue</button>
+      </div>
+      <div class="row-2" style="margin-bottom:8px;">
+        <button class="btn btn-success" onclick="exportExcelXLS('all')">📊 Full Excel (.xls)</button>
+        <button class="btn btn-outline" onclick="exportStockCSV()">📥 Stock CSV</button>
       </div>
       <div class="row-2" style="margin-bottom:8px;">
         <button class="btn btn-outline" onclick="copySQL()">📋 Copy SQL</button>
-        <button class="btn btn-outline" onclick="exportStockCSV()">📥 Stock CSV</button>
+        <button class="btn btn-danger" onclick="clearPendingQueue()">🗑️ Clear Queue (<span id="queueCount">0</span>)</button>
       </div>
       <pre class="sql-box" id="sqlPreview"></pre>
     </div>
@@ -279,6 +285,42 @@
     <div class="form-group"><label>سم نمبر</label><input type="tel" id="singleSimNum" placeholder="03331234567"></div>
     <div class="form-group"><label>MZ Code</label><input type="text" id="singleSimMz" placeholder="MZ123456"></div>
     <button class="btn btn-primary btn-block" onclick="issueSingleSim()">💾 اشو ڪريو</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editSimModal">
+  <div class="modal">
+    <div class="modal-header"><h2>✏️ SIM / HLR Edit & Transfer</h2><button class="close-btn" onclick="closeModal('editSimModal')">&times;</button></div>
+    <input type="hidden" id="editSimId">
+    <div class="form-group"><label>DSO (Transfer to another DSO)</label><select id="editSimDso"></select></div>
+    <div class="form-group"><label>SIM Number</label><input type="tel" id="editSimNum"></div>
+    <div class="row-2">
+      <div class="form-group"><label>MZ Code</label><input type="text" id="editSimMz"></div>
+      <div class="form-group"><label>Serial Number</label><input type="text" id="editSimSerial"></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group">
+        <label>Status</label>
+        <select id="editSimStatus">
+          <option value="In Stock">In Stock</option>
+          <option value="Sold">Sold</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Sale Type</label>
+        <select id="editSimSaleType">
+          <option value="">None</option>
+          <option value="New Sale">New Sale</option>
+          <option value="MNP">MNP</option>
+          <option value="Replacement">Replacement</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>Commission (Rs.)</label><input type="number" id="editSimComm"></div>
+      <div class="form-group"><label>Replacement Fee (Rs.)</label><input type="number" id="editSimRepFee"></div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveEditedSim()">💾 اپڊيٽ / ٽرانسفر ڪريو</button>
   </div>
 </div>
 
@@ -364,38 +406,26 @@
 const DEFAULT_SB_URL = 'https://egzvuuxxkhdukcxjapjv.supabase.co';
 const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnenZ1dXh4a2hkdWtjeGphcGp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Nzg0NzcsImV4cCI6MjExMjU1NDQ3N30.ntDpPwzDfJebTdYXbYYSxdtW3eON7GXs3ffF6Pkufqc';
 
-const SQL_SCRIPT = `CREATE TABLE IF NOT EXISTS public.dso_users (
-  id BIGINT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '',
-  username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, default_commission NUMERIC(10,2) DEFAULT 50
-);
-CREATE TABLE IF NOT EXISTS public.dso_sim_stock (
-  id BIGINT PRIMARY KEY, dso_id BIGINT REFERENCES public.dso_users(id) ON DELETE SET NULL,
-  stock_type TEXT DEFAULT 'SIM', sim_number TEXT DEFAULT '', mz_code TEXT DEFAULT '',
-  serial_number TEXT DEFAULT '', status TEXT DEFAULT 'In Stock', sale_type TEXT DEFAULT '',
-  commission NUMERIC(10,2) DEFAULT 0, replacement_fee NUMERIC(10,2) DEFAULT 0,
-  issued_at TIMESTAMPTZ DEFAULT NOW(), sold_at TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS public.dso_ledger (
-  id BIGINT PRIMARY KEY, dso_id BIGINT REFERENCES public.dso_users(id) ON DELETE CASCADE,
-  sim_id BIGINT, entry_type TEXT NOT NULL, amount NUMERIC(12,2) NOT NULL,
-  entry_date TEXT, note TEXT DEFAULT ''
-);
+const SQL_SCRIPT = `GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.dso_users, public.dso_sim_stock, public.dso_ledger TO anon, authenticated;
 ALTER TABLE public.dso_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.dso_sim_stock ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.dso_ledger ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow all dso_users" ON public.dso_users;
 DROP POLICY IF EXISTS "Allow all dso_sim_stock" ON public.dso_sim_stock;
 DROP POLICY IF EXISTS "Allow all dso_ledger" ON public.dso_ledger;
-CREATE POLICY "Allow all dso_users" ON public.dso_users FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all dso_sim_stock" ON public.dso_sim_stock FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all dso_ledger" ON public.dso_ledger FOR ALL USING (true) WITH CHECK (true);`;
+CREATE POLICY "Allow all dso_users" ON public.dso_users FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all dso_sim_stock" ON public.dso_sim_stock FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all dso_ledger" ON public.dso_ledger FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+NOTIFY pgrst, 'reload schema';`;
 
 const KEYS = {
-  dsos: 'dso_v3_users', sims: 'dso_v3_sims', ledger: 'dso_v3_ledger',
-  session: 'dso_v3_session', sbUrl: 'dso_portal_sb_url', sbKey: 'dso_portal_sb_key'
+  dsos: 'dso_v4_users', sims: 'dso_v4_sims', ledger: 'dso_v4_ledger',
+  queue: 'dso_v4_queue', session: 'dso_v4_session',
+  sbUrl: 'dso_portal_sb_url', sbKey: 'dso_portal_sb_key'
 };
 
-let dsos = [], sims = [], ledger = [], currentUser = null, simStatusFilter = 'All';
+let dsos = [], sims = [], ledger = [], syncQueue = [], currentUser = null, simStatusFilter = 'All';
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -410,7 +440,9 @@ function setStatusStrip(msg, type) {
   el.className = 'status-strip ' + (type || '');
   el.textContent = msg;
   dot.className = 'dot ' + (type === 'err' ? 'error' : (type === 'ok' ? '' : 'offline'));
-  lbl.textContent = type === 'err' ? 'Sync Error' : (type === 'ok' ? 'Live OK' : 'Local');
+  lbl.textContent = syncQueue.length ? `Queue (${syncQueue.length})` : (type === 'err' ? 'Error' : (type === 'ok' ? 'Live OK' : 'Offline'));
+  const qc = document.getElementById('queueCount');
+  if (qc) qc.textContent = syncQueue.length;
 }
 function getSb() {
   return {
@@ -426,11 +458,22 @@ function loadLocal() {
   dsos = JSON.parse(localStorage.getItem(KEYS.dsos) || '[]');
   sims = JSON.parse(localStorage.getItem(KEYS.sims) || '[]');
   ledger = JSON.parse(localStorage.getItem(KEYS.ledger) || '[]');
+  syncQueue = JSON.parse(localStorage.getItem(KEYS.queue) || '[]');
 }
 function saveLocal() {
   localStorage.setItem(KEYS.dsos, JSON.stringify(dsos));
   localStorage.setItem(KEYS.sims, JSON.stringify(sims));
   localStorage.setItem(KEYS.ledger, JSON.stringify(ledger));
+  localStorage.setItem(KEYS.queue, JSON.stringify(syncQueue));
+}
+
+function enqueueOp(op) {
+  // Deduplicate by table+id for upserts/deletes
+  syncQueue = syncQueue.filter(q => !(q.table === op.table && String(q.id) === String(op.id)));
+  syncQueue.push(op);
+  saveLocal();
+  const qc = document.getElementById('queueCount');
+  if (qc) qc.textContent = syncQueue.length;
 }
 
 async function doLogin() {
@@ -439,7 +482,6 @@ async function doLogin() {
   const p = document.getElementById('loginPass').value;
   const err = document.getElementById('loginError');
 
-  // Pull latest DSO users from Supabase so new devices can log in
   if (navigator.onLine) {
     try {
       const { url } = getSb();
@@ -488,7 +530,7 @@ function startApp() {
   document.getElementById('sqlPreview').textContent = SQL_SCRIPT;
 
   renderAll();
-  syncAll(true);
+  flushQueueAndSync(true);
 }
 
 function populateDsoSelects() {
@@ -505,8 +547,9 @@ function populateDsoSelects() {
       el.disabled = false;
     }
   });
-  ['singleSimDso', 'bulkSimDso', 'hlrDso', 'ledgerDso'].forEach(id => {
-    document.getElementById(id).innerHTML = opts || '<option value="">Create DSO first</option>';
+  ['singleSimDso', 'bulkSimDso', 'hlrDso', 'ledgerDso', 'editSimDso'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts || '<option value="">Create DSO first</option>';
   });
 }
 
@@ -530,6 +573,8 @@ function renderAll() {
   renderDsos();
   renderStock();
   renderLedger();
+  const qc = document.getElementById('queueCount');
+  if (qc) qc.textContent = syncQueue.length;
 }
 
 function renderDashboard() {
@@ -607,7 +652,10 @@ function renderDsos() {
         </div>
         <div class="row-flex">
           <button class="btn btn-success btn-sm" style="flex:1;" onclick="shareWhatsApp(${d.id})">💬 WhatsApp</button>
-          ${currentUser.role === 'admin' ? `<button class="btn btn-secondary btn-sm" onclick="openDsoModal(${d.id})">Edit</button>` : ''}
+          ${currentUser.role === 'admin' ? `
+            <button class="btn btn-secondary btn-sm" onclick="openDsoModal(${d.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteDso(${d.id})">Delete</button>
+          ` : ''}
         </div>
       </div>`;
   }).join('') || '<div style="text-align:center; padding:30px; color:var(--muted);">DSO اڪائونٽ ٺاهيو.</div>';
@@ -646,18 +694,13 @@ function renderStock() {
         <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">
           ${isHlr ? `Serial: <b>${s.serial_number || '-'}</b>` : `MZ: <b>${s.mz_code || '-'}</b>`} • DSO: <b>${dso ? dso.name : '-'}</b>
         </div>
-        ${s.status === 'In Stock' ? `
-          <button class="btn btn-success btn-sm btn-block" onclick="openSellSim(${s.id})">${isHlr ? '✅ MNP / Replace / Sell' : '✅ Sell'}</button>
-        ` : `
-          <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">
-            Date: ${(s.sold_at || '').slice(0,10)} • Comm: <b>Rs. ${s.commission || 0}</b>
-            ${s.replacement_fee ? ` • Rep Fee: <b style="color:var(--danger);">-Rs. ${s.replacement_fee}</b>` : ''}
-          </div>
-          <div class="row-flex">
-            ${currentUser.role === 'admin' ? `<button class="btn btn-primary btn-sm" onclick="openCommModal(${s.id})">💰 Set Comm</button>` : ''}
-            <button class="btn btn-warning btn-sm" onclick="markUnsold(${s.id})">↩️ Unsold</button>
-          </div>
-        `}
+        <div class="row-flex">
+          ${s.status === 'In Stock' ? `<button class="btn btn-success btn-sm" style="flex:1;" onclick="openSellSim(${s.id})">${isHlr ? '✅ MNP / Replace' : '✅ Sell'}</button>` : `<button class="btn btn-warning btn-sm" onclick="markUnsold(${s.id})">↩️ Unsold</button>`}
+          ${currentUser.role === 'admin' ? `
+            <button class="btn btn-secondary btn-sm" onclick="openEditSimModal(${s.id})">✏️ Edit / Transfer</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteSim(${s.id})">🗑️</button>
+          ` : ''}
+        </div>
       </div>`;
   }).join('') || '<div style="text-align:center; padding:30px; color:var(--muted);">ڪو به اسٽاڪ نه مليو.</div>';
 }
@@ -688,7 +731,12 @@ function renderLedger() {
         </div>
         <div style="text-align:right;">
           <div style="font-size:15px; font-weight:800; color:${l.entry_type === 'replacement_fee' ? 'var(--danger)' : 'var(--text)'};">${l.entry_type === 'replacement_fee' ? '-' : ''}Rs. ${Number(l.amount).toLocaleString()}</div>
-          ${currentUser.role === 'admin' ? `<button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="openLedgerModal(${l.id})">Edit</button>` : ''}
+          ${currentUser.role === 'admin' ? `
+            <div class="row-flex" style="justify-content:flex-end; margin-top:4px;">
+              <button class="btn btn-outline btn-sm" onclick="openLedgerModal(${l.id})">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteLedger(${l.id})">Del</button>
+            </div>
+          ` : ''}
         </div>
       </div>`;
   }).join('') || '<div style="text-align:center; padding:30px; color:var(--muted);">ڪا به ليڊجر انٽري ناهي.</div>';
@@ -734,12 +782,61 @@ async function saveDso() {
   if (editId) { const i = dsos.findIndex(x => x.id === Number(editId)); if (i !== -1) dsos[i] = obj; }
   else dsos.push(obj);
   saveLocal(); closeModal('dsoModal'); renderAll();
-  await upsertSupabase('dso_users', [obj]);
+  await pushOrQueue('dso_users', obj);
+}
+
+async function deleteDso(id) {
+  if (!confirm('هن DSO کي ڊليٽ ڪرڻ چاهيو ٿا؟')) return;
+  dsos = dsos.filter(d => d.id !== id);
+  saveLocal(); renderAll();
+  await deleteOrQueue('dso_users', id);
 }
 
 function openSingleSimModal() { document.getElementById('singleSimModal').classList.add('open'); }
 function openHlrModal() { document.getElementById('hlrModal').classList.add('open'); }
 function openBulkSimModal() { document.getElementById('bulkSimModal').classList.add('open'); }
+
+function openEditSimModal(id) {
+  const s = sims.find(x => x.id === id);
+  if (!s) return;
+  populateDsoSelects();
+  document.getElementById('editSimId').value = s.id;
+  document.getElementById('editSimDso').value = s.dso_id || '';
+  document.getElementById('editSimNum').value = s.sim_number || '';
+  document.getElementById('editSimMz').value = s.mz_code || '';
+  document.getElementById('editSimSerial').value = s.serial_number || '';
+  document.getElementById('editSimStatus').value = s.status || 'In Stock';
+  document.getElementById('editSimSaleType').value = s.sale_type || '';
+  document.getElementById('editSimComm').value = s.commission || 0;
+  document.getElementById('editSimRepFee').value = s.replacement_fee || 0;
+  document.getElementById('editSimModal').classList.add('open');
+}
+
+async function saveEditedSim() {
+  const id = Number(document.getElementById('editSimId').value);
+  const s = sims.find(x => x.id === id);
+  if (!s) return;
+  s.dso_id = Number(document.getElementById('editSimDso').value) || s.dso_id;
+  s.sim_number = document.getElementById('editSimNum').value.trim();
+  s.mz_code = document.getElementById('editSimMz').value.trim();
+  s.serial_number = document.getElementById('editSimSerial').value.trim();
+  s.status = document.getElementById('editSimStatus').value;
+  s.sale_type = document.getElementById('editSimSaleType').value;
+  s.commission = Number(document.getElementById('editSimComm').value) || 0;
+  s.replacement_fee = Number(document.getElementById('editSimRepFee').value) || 0;
+  if (s.status === 'Sold' && !s.sold_at) s.sold_at = new Date().toISOString();
+  if (s.status === 'In Stock') { s.sold_at = null; s.sale_type = ''; }
+  saveLocal(); closeModal('editSimModal'); renderAll();
+  await pushOrQueue('dso_sim_stock', s);
+}
+
+async function deleteSim(id) {
+  if (!confirm('هن SIM/HLR کي ڊليٽ ڪرڻ چاهيو ٿا؟')) return;
+  sims = sims.filter(s => s.id !== id);
+  ledger = ledger.filter(l => l.sim_id !== id);
+  saveLocal(); renderAll();
+  await deleteOrQueue('dso_sim_stock', id);
+}
 
 async function issueSingleSim() {
   const dso_id = Number(document.getElementById('singleSimDso').value);
@@ -749,7 +846,7 @@ async function issueSingleSim() {
   const rec = { id: Date.now(), dso_id, stock_type: 'SIM', sim_number, mz_code, serial_number: '', status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0 };
   sims.unshift(rec); saveLocal(); closeModal('singleSimModal');
   document.getElementById('singleSimNum').value = ''; document.getElementById('singleSimMz').value = '';
-  renderAll(); await upsertSupabase('dso_sim_stock', [rec]);
+  renderAll(); await pushOrQueue('dso_sim_stock', rec);
 }
 
 async function issueHlrStock() {
@@ -760,7 +857,8 @@ async function issueHlrStock() {
   const newRecs = lines.map((sr, i) => ({ id: now + i, dso_id, stock_type: 'HLR', sim_number: '', mz_code: '', serial_number: sr, status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0 }));
   sims = [...newRecs, ...sims]; saveLocal(); closeModal('hlrModal');
   document.getElementById('hlrSerialText').value = '';
-  renderAll(); await upsertSupabase('dso_sim_stock', newRecs);
+  renderAll();
+  for (const r of newRecs) await pushOrQueue('dso_sim_stock', r);
 }
 
 function parseBulkLines() {
@@ -780,7 +878,8 @@ async function issueBulkSims() {
   const newRecs = parsed.map((p, i) => ({ id: now + i, dso_id, stock_type: 'SIM', sim_number: p.sim_number, mz_code: p.mz_code, serial_number: '', status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0 }));
   sims = [...newRecs, ...sims]; saveLocal(); closeModal('bulkSimModal');
   document.getElementById('bulkSimText').value = ''; previewBulkCount();
-  renderAll(); await upsertSupabase('dso_sim_stock', newRecs);
+  renderAll();
+  for (const r of newRecs) await pushOrQueue('dso_sim_stock', r);
 }
 
 function openSellSim(id) {
@@ -815,13 +914,14 @@ async function confirmSellSim() {
   s.status = 'Sold'; s.sale_type = saleType; s.sold_at = new Date().toISOString(); s.replacement_fee = repFee;
   if (s.commission === undefined) s.commission = 0;
 
+  let repEntry = null;
   if (repFee > 0) {
-    const repEntry = { id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'replacement_fee', amount: repFee, entry_date: new Date().toISOString().slice(0, 10), note: `Replacement Fee: ${s.sim_number} ${note ? '('+note+')' : ''}` };
+    repEntry = { id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'replacement_fee', amount: repFee, entry_date: new Date().toISOString().slice(0, 10), note: `Replacement Fee: ${s.sim_number} ${note ? '('+note+')' : ''}` };
     ledger.unshift(repEntry);
-    await upsertSupabase('dso_ledger', [repEntry]);
   }
   saveLocal(); closeModal('sellSimModal'); renderAll();
-  await upsertSupabase('dso_sim_stock', [s]);
+  await pushOrQueue('dso_sim_stock', s);
+  if (repEntry) await pushOrQueue('dso_ledger', repEntry);
 }
 
 async function markUnsold(id) {
@@ -832,7 +932,7 @@ async function markUnsold(id) {
   s.commission = 0; s.replacement_fee = 0;
   ledger = ledger.filter(l => l.sim_id !== s.id);
   saveLocal(); renderAll();
-  await upsertSupabase('dso_sim_stock', [s]);
+  await pushOrQueue('dso_sim_stock', s);
 }
 
 function openCommModal(simId) {
@@ -856,8 +956,8 @@ async function saveAdminCommission() {
   const entry = { id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'commission', amount: amt, entry_date: (s.sold_at || new Date().toISOString()).slice(0, 10), note: `Commission (${s.sale_type || 'SIM'}): ${s.sim_number || s.serial_number}` };
   if (amt > 0) ledger.unshift(entry);
   saveLocal(); closeModal('commModal'); renderAll();
-  await upsertSupabase('dso_sim_stock', [s]);
-  if (amt > 0) await upsertSupabase('dso_ledger', [entry]);
+  await pushOrQueue('dso_sim_stock', s);
+  if (amt > 0) await pushOrQueue('dso_ledger', entry);
 }
 
 function openLedgerModal(id) {
@@ -891,7 +991,14 @@ async function saveLedgerEntry() {
   if (editId) { const i = ledger.findIndex(x => x.id === Number(editId)); if (i !== -1) ledger[i] = obj; }
   else ledger.unshift(obj);
   saveLocal(); closeModal('ledgerModal'); renderAll();
-  await upsertSupabase('dso_ledger', [obj]);
+  await pushOrQueue('dso_ledger', obj);
+}
+
+async function deleteLedger(id) {
+  if (!confirm('هن ليڊجر انٽري کي ڊليٽ ڪرڻ چاهيو ٿا؟')) return;
+  ledger = ledger.filter(l => l.id !== id);
+  saveLocal(); renderAll();
+  await deleteOrQueue('dso_ledger', id);
 }
 
 function shareWhatsApp(dsoId) {
@@ -902,29 +1009,58 @@ function shareWhatsApp(dsoId) {
   window.open(`https://wa.me/${(d.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
 }
 
-async function upsertSupabase(table, rows) {
-  if (!navigator.onLine) { setStatusStrip('Offline: Saved locally', ''); return; }
+async function pushOrQueue(table, row) {
+  enqueueOp({ action: 'upsert', table, id: row.id, row });
+  if (!navigator.onLine) {
+    setStatusStrip(`Offline Saved (${syncQueue.length} pending)`, '');
+    showToast('Saved Offline!');
+    return;
+  }
+  await flushQueue(true);
+}
+
+async function deleteOrQueue(table, id) {
+  enqueueOp({ action: 'delete', table, id });
+  if (!navigator.onLine) {
+    setStatusStrip(`Offline Deleted (${syncQueue.length} pending)`, '');
+    showToast('Deleted Offline!');
+    return;
+  }
+  await flushQueue(true);
+}
+
+async function flushQueue(silent) {
+  if (!navigator.onLine || !syncQueue.length) return;
   const { url } = getSb();
-  try {
-    const r = await fetch(`${url}/rest/v1/${table}?on_conflict=id`, {
-      method: 'POST', headers: { ...sbHeaders(), 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(rows)
-    });
-    if (!r.ok) {
-      const errTxt = await r.text();
-      setStatusStrip(`Supabase Error (${table}): ${errTxt.slice(0, 110)}`, 'err');
-      showToast('Supabase Sync Failed — Check SQL');
-    } else {
-      setStatusStrip('Supabase Live Synced!', 'ok');
-      showToast('Saved & Synced!');
-    }
-  } catch (e) {
-    setStatusStrip('Network error saving to Supabase', 'err');
+  const remaining = [];
+  for (const op of syncQueue) {
+    try {
+      if (op.action === 'delete') {
+        const r = await fetch(`${url}/rest/v1/${op.table}?id=eq.${op.id}`, { method: 'DELETE', headers: sbHeaders() });
+        if (!r.ok) remaining.push(op);
+      } else {
+        const r = await fetch(`${url}/rest/v1/${op.table}?on_conflict=id`, {
+          method: 'POST',
+          headers: { ...sbHeaders(), 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify([op.row])
+        });
+        if (!r.ok) remaining.push(op);
+      }
+    } catch (e) { remaining.push(op); }
+  }
+  syncQueue = remaining;
+  saveLocal();
+  if (syncQueue.length === 0) {
+    setStatusStrip('Supabase Live Synced!', 'ok');
+    if (!silent) showToast('Synced!');
+  } else {
+    setStatusStrip(`Pending Queue: ${syncQueue.length}`, 'err');
   }
 }
 
-async function syncAll(silent) {
-  if (!navigator.onLine) { setStatusStrip('Offline mode', ''); if (!silent) showToast('No internet'); return; }
+async function flushQueueAndSync(silent) {
+  if (!navigator.onLine) { setStatusStrip(`Offline (${syncQueue.length} queued)`, ''); if (!silent) showToast('Offline mode'); return; }
+  await flushQueue(true);
   const { url } = getSb();
   try {
     const [r1, r2, r3] = await Promise.all([
@@ -933,36 +1069,70 @@ async function syncAll(silent) {
       fetch(`${url}/rest/v1/dso_ledger?select=*&order=id.desc`, { headers: sbHeaders() })
     ]);
     if (!r1.ok || !r2.ok || !r3.ok) {
-      const msg = await (r1.ok ? (r2.ok ? r3 : r2) : r1).text();
-      setStatusStrip(`Tables missing/RLS: ${msg.slice(0, 110)}`, 'err');
-      if (!silent) showToast('Run SQL in Supabase first');
+      setStatusStrip('Supabase SQL/RLS error — data safe locally', 'err');
       return;
     }
-    dsos = await r1.json(); sims = await r2.json(); ledger = await r3.json();
-    saveLocal(); renderAll();
-    setStatusStrip(`Live Connected (${dsos.length} DSOs, ${sims.length} Stock)`, 'ok');
-    if (!silent) showToast('✅ Synced!');
+    if (syncQueue.length === 0) {
+      dsos = await r1.json(); sims = await r2.json(); ledger = await r3.json();
+      saveLocal(); renderAll();
+      setStatusStrip(`Live Connected (${dsos.length} DSOs, ${sims.length} Stock)`, 'ok');
+      if (!silent) showToast('✅ Synced!');
+    }
   } catch (e) {
-    setStatusStrip('Cannot reach Supabase URL', 'err');
+    setStatusStrip(`Offline (${syncQueue.length} queued)`, '');
   }
+}
+
+function clearPendingQueue() {
+  if (!confirm('Pending offline queue صاف ڪرڻ چاهيو ٿا؟')) return;
+  syncQueue = []; saveLocal(); renderAll();
+  setStatusStrip('Queue cleared', '');
 }
 
 function saveSbConfig() {
   localStorage.setItem(KEYS.sbUrl, document.getElementById('sbUrlInput').value.trim());
   localStorage.setItem(KEYS.sbKey, document.getElementById('sbKeyInput').value.trim());
-  syncAll(false);
+  flushQueueAndSync(false);
 }
 function copySQL() { navigator.clipboard.writeText(SQL_SCRIPT).then(() => showToast('SQL Copied!')); }
+
+function escXml(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function exportExcelXLS(mode) {
+  let sheets = '';
+  if (mode === 'stock' || mode === 'all') {
+    const rows = sims.map(s => {
+      const d = dsos.find(x => String(x.id) === String(s.dso_id));
+      return `<Row><Cell><Data ss:Type="String">${escXml(d?d.name:'')}</Data></Cell><Cell><Data ss:Type="String">${escXml(s.stock_type||'SIM')}</Data></Cell><Cell><Data ss:Type="String">${escXml(s.sim_number)}</Data></Cell><Cell><Data ss:Type="String">${escXml(s.serial_number||'')}</Data></Cell><Cell><Data ss:Type="String">${escXml(s.mz_code||'')}</Data></Cell><Cell><Data ss:Type="String">${escXml(s.status)}</Data></Cell><Cell><Data ss:Type="String">${escXml(s.sale_type||'')}</Data></Cell><Cell><Data ss:Type="Number">${Number(s.commission||0)}</Data></Cell><Cell><Data ss:Type="Number">${Number(s.replacement_fee||0)}</Data></Cell></Row>`;
+    }).join('');
+    sheets += `<Worksheet ss:Name="Stock"><Table><Row><Cell><Data ss:Type="String">DSO</Data></Cell><Cell><Data ss:Type="String">Type</Data></Cell><Cell><Data ss:Type="String">SIM</Data></Cell><Cell><Data ss:Type="String">Serial</Data></Cell><Cell><Data ss:Type="String">MZ</Data></Cell><Cell><Data ss:Type="String">Status</Data></Cell><Cell><Data ss:Type="String">SaleType</Data></Cell><Cell><Data ss:Type="String">Commission</Data></Cell><Cell><Data ss:Type="String">RepFee</Data></Cell></Row>${rows}</Table></Worksheet>`;
+  }
+  if (mode === 'ledger' || mode === 'all') {
+    const rows = ledger.map(l => {
+      const d = dsos.find(x => String(x.id) === String(l.dso_id));
+      return `<Row><Cell><Data ss:Type="String">${escXml(d?d.name:'')}</Data></Cell><Cell><Data ss:Type="String">${escXml(l.entry_type)}</Data></Cell><Cell><Data ss:Type="Number">${Number(l.amount||0)}</Data></Cell><Cell><Data ss:Type="String">${escXml(l.entry_date||'')}</Data></Cell><Cell><Data ss:Type="String">${escXml(l.note||'')}</Data></Cell></Row>`;
+    }).join('');
+    sheets += `<Worksheet ss:Name="Ledger"><Table><Row><Cell><Data ss:Type="String">DSO</Data></Cell><Cell><Data ss:Type="String">Type</Data></Cell><Cell><Data ss:Type="String">Amount</Data></Cell><Cell><Data ss:Type="String">Date</Data></Cell><Cell><Data ss:Type="String">Note</Data></Cell></Row>${rows}</Table></Worksheet>`;
+  }
+  const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheets}</Workbook>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.ms-excel' }));
+  a.download = `dso_portal_${mode}_v4.xls`;
+  a.click();
+  showToast('Excel (.xls) Downloaded!');
+}
+
 function exportStockCSV() {
   const rows = [['ID','DSO','Type','SIM','Serial','MZ','Status','Sale Type','Comm','Rep Fee'].join(',')];
   sims.forEach(s => { const d = dsos.find(x => String(x.id) === String(s.dso_id)); rows.push([s.id,d?d.name:'',s.stock_type||'SIM',s.sim_number,s.serial_number||'',s.mz_code||'',s.status,s.sale_type||'',s.commission||0,s.replacement_fee||0].map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')); });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'dso_stock_v3.csv'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'dso_stock_v4.csv'; a.click();
 }
 function exportLedgerCSV() {
   const rows = [['ID','DSO','Type','Amount','Date','Note'].join(',')];
   ledger.forEach(l => { const d = dsos.find(x => String(x.id) === String(l.dso_id)); rows.push([l.id,d?d.name:'',l.entry_type,l.amount,l.entry_date,l.note||''].map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')); });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'dso_ledger_v3.csv'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'dso_ledger_v4.csv'; a.click();
 }
+
+window.addEventListener('online', () => { flushQueueAndSync(true); });
 
 (function init(){
   document.getElementById('sqlPreview').textContent = SQL_SCRIPT;
