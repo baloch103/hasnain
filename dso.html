@@ -92,6 +92,7 @@
   .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #0f172a; color: white; padding: 10px 18px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 400; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.22); }
   .sim-item { border-left: 4px solid var(--info); }
   .sim-item.hlr { border-left-color: var(--purple); }
+  .sim-item.data { border-left-color: #0284c7; }
   .sim-item.sold { border-left-color: var(--success); }
   .link-btn { background: none; border: none; color: var(--primary-dark); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 6px 0; }
   pre.sql-box { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
@@ -183,7 +184,7 @@
   <!-- VIEW: DASHBOARD -->
   <div id="viewDashboard" class="container">
     <div class="summary-grid">
-      <div class="sum-card"><div class="lbl">اسٽاڪ ۾ (SIM / HLR)</div><div class="val" style="color:var(--info);" id="sumInStock">0</div></div>
+      <div class="sum-card"><div class="lbl">اسٽاڪ ۾ (SIM / HLR / Data)</div><div class="val" style="color:var(--info);" id="sumInStock">0</div><div style="font-size:10px;color:var(--muted);" id="sumDataSub">Data: 0</div></div>
       <div class="sum-card"><div class="lbl">وڪرو / MNP / Rep</div><div class="val" style="color:var(--success);" id="sumSold">0</div></div>
       <div class="sum-card"><div class="lbl">ڪل موڪليل لوڊ</div><div class="val" style="color:var(--purple);" id="sumLoad">Rs. 0</div></div>
       <div class="sum-card"><div class="lbl">نيٽ بيلنس (Net Bal)</div><div class="val" style="color:var(--danger);" id="sumNet">Rs. 0</div></div>
@@ -228,6 +229,7 @@
         <button class="btn btn-info btn-sm" onclick="openAdminPoolModal()">📦 Admin Pool (<span id="poolCountLbl">0</span>)</button>
         <button class="btn btn-primary btn-sm" onclick="openSingleSimModal()">+ SIM</button>
         <button class="btn btn-purple btn-sm" onclick="openHlrModal()">+ HLR</button>
+        <button class="btn btn-info btn-sm" onclick="openDataSimModal()">+ Data SIM</button>
         <button class="btn btn-success btn-sm" onclick="openBulkSimModal()">📋 Bulk</button>
         <button class="btn btn-outline btn-sm" onclick="exportExcelXLS('stock')">📊 Excel</button>
       </div>
@@ -240,6 +242,7 @@
       <button class="pill active" onclick="setSimStatus('All', this)">All</button>
       <button class="pill" onclick="setSimStatus('In Stock', this)">In Stock</button>
       <button class="pill" onclick="setSimStatus('HLR', this)">HLR Only</button>
+      <button class="pill" onclick="setSimStatus('Data', this)">Data SIM</button>
       <button class="pill" onclick="setSimStatus('Sold', this)">Sold</button>
       <button class="pill" onclick="setSimStatus('MNP', this)">MNP</button>
       <button class="pill" onclick="setSimStatus('Replacement', this)">Replacement</button>
@@ -318,6 +321,23 @@
 
 <!-- MODALS -->
 
+<div class="modal-backdrop" id="dataSimModal">
+  <div class="modal">
+    <div class="modal-header"><h2>+ Data SIM (گڏ سيرل نمبر سان)</h2><button class="close-btn" onclick="closeModal('dataSimModal')">&times;</button></div>
+    <div class="form-group"><label>اڪائونٽ چونڊيو (DSO / Stall Boy / Shop / CSR)</label><select id="dataSimUser"></select></div>
+    <div class="info-banner">
+      هر لائين ۾ <b>Data SIM Number</b> ۽ <b>Serial Number</b> لکو (مثال: <code>03331234567 89923100001</code> يا <code>03331234567,89923100001</code>). پوءِ هر هڪ الڳ رڪارڊ طور اڪائونٽ ۾ محفوظ ٿيندي.
+    </div>
+    <div class="form-group">
+      <label>Data SIMs & Serial Numbers (هر لائين ۾ هڪ)</label>
+      <textarea id="dataSimText" rows="6" placeholder="03331234567 89923100001&#10;03331234568 89923100002" oninput="previewDataSimCount()"></textarea>
+    </div>
+    <div id="dataSimPreview" style="font-size:12px; color:#0284c7; font-weight:700; margin-bottom:10px;">0 Data SIMs تيار آهن</div>
+    <button class="btn btn-info btn-block" onclick="issueDataSims()">💾 Data SIMs الڳ الڳ ايڊ ڪريو</button>
+  </div>
+</div>
+
+
 <div class="modal-backdrop" id="queueModal">
   <div class="modal">
     <div class="modal-header"><h2>🔍 Pending Queue Inspector</h2><button class="close-btn" onclick="closeModal('queueModal')">&times;</button></div>
@@ -328,6 +348,7 @@
     </div>
   </div>
 </div>
+
 
 <!-- CSR DESK MODAL -->
 <div class="modal-backdrop" id="csrDeskModal">
@@ -409,6 +430,7 @@
   </div>
 </div>
 
+
 <!-- ADMIN AVAILABLE POOL MODAL -->
 <div class="modal-backdrop" id="adminPoolModal">
   <div class="modal">
@@ -422,6 +444,7 @@
         <option value="0333">0333 Code</option>
         <option value="SIM">Normal SIM</option>
         <option value="HLR">HLR Serial</option>
+        <option value="DATA">Data SIM</option>
       </select>
       <input type="text" id="poolSearch" placeholder="🔍 Search pool..." oninput="renderAdminPool()">
     </div>
@@ -696,6 +719,7 @@ async function sendResetOtp() {
   const email = document.getElementById('forgotEmail').value.trim();
   if (!email) { showToast('Enter Admin Email'); return; }
   const { url, key } = getSb();
+  // Try Supabase Auth OTP / recovery first
   try {
     const r = await fetch(`${url}/auth/v1/recover`, {
       method: 'POST',
@@ -708,6 +732,7 @@ async function sendResetOtp() {
       return;
     }
   } catch (e) {}
+  // Local/Fallback OTP verification flow
   const code = String(Math.floor(100000 + Math.random() * 900000));
   localStorage.setItem(KEYS.otpCode, code);
   localStorage.setItem(KEYS.adminEmail, email);
@@ -820,7 +845,7 @@ function populateUserSelects() {
       el.disabled = false;
     }
   });
-  ['singleSimUser', 'bulkSimUser', 'hlrUser', 'ledgerUser', 'editSimUser', 'loadTargetUser'].forEach(id => {
+  ['singleSimUser', 'bulkSimUser', 'hlrUser', 'dataSimUser', 'ledgerUser', 'editSimUser', 'loadTargetUser'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = opts || '<option value="">Create account first</option>';
   });
@@ -861,11 +886,11 @@ function renderAll() {
 function renderDashboard() {
   const isAdmin = currentUser.role === 'admin';
   const list = isAdmin ? users : users.filter(d => String(d.id) === String(currentUser.id));
-  let tIn = 0, tSold = 0, tMnp = 0, tLoad = 0, tNet = 0;
+  let tIn = 0, tSold = 0, tMnp = 0, tLoad = 0, tNet = 0, tDataIn = 0;
 
   const html = list.map(d => {
     const st = getUserStats(d.id);
-    tIn += st.inStock; tSold += st.sold; tMnp += st.mnpCount; tLoad += st.loadGiven; tNet += st.netBalance;
+    tIn += st.inStock; tDataIn += sims.filter(s => String(s.dso_id) === String(d.id) && s.stock_type === 'DATA' && s.status === 'In Stock').length; tSold += st.sold; tMnp += st.mnpCount; tLoad += st.loadGiven; tNet += st.netBalance;
     return `
       <div class="tx-row" style="flex-direction:column; align-items:stretch; gap:6px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -890,6 +915,7 @@ function renderDashboard() {
   document.getElementById('hdrLoad').textContent = tLoad.toLocaleString();
   document.getElementById('hdrBalance').textContent = tNet.toLocaleString();
   document.getElementById('sumInStock').textContent = tIn;
+  const sds = document.getElementById('sumDataSub'); if (sds) sds.textContent = `Data SIM: ${tDataIn}`;
   document.getElementById('sumSold').textContent = `${tSold} (${tMnp} MNP)`;
   document.getElementById('sumLoad').textContent = `Rs. ${tLoad.toLocaleString()}`;
   document.getElementById('sumNet').textContent = `Rs. ${tNet.toLocaleString()}`;
@@ -957,6 +983,7 @@ function renderStock() {
     if (uF !== 'All' && String(s.dso_id) !== String(uF)) return false;
     if (simStatusFilter === 'In Stock' && s.status !== 'In Stock') return false;
     if (simStatusFilter === 'HLR' && s.stock_type !== 'HLR') return false;
+    if (simStatusFilter === 'Data' && s.stock_type !== 'DATA') return false;
     if (simStatusFilter === 'Sold' && s.status !== 'Sold') return false;
     if (simStatusFilter === 'MNP' && s.sale_type !== 'MNP') return false;
     if (simStatusFilter === 'Replacement' && s.sale_type !== 'Replacement') return false;
@@ -966,7 +993,11 @@ function renderStock() {
   document.getElementById('stockListContainer').innerHTML = filtered.slice(0, 150).map(s => {
     const d = users.find(x => String(x.id) === String(s.dso_id));
     const isHlr = s.stock_type === 'HLR';
-    return `<div class="card sim-item ${s.status === 'Sold' ? 'sold' : (isHlr ? 'hlr' : '')}"><div class="card-title"><span>${s.sim_number || '(Blank HLR) ' + (s.serial_number || '')}</span><span class="badge ${s.status === 'Sold' ? 'bg-green' : 'bg-blue'}">${s.status === 'Sold' ? (s.sale_type || 'Sold') : (isHlr ? 'HLR' : 'In Stock')}</span></div><div style="font-size:12px; color:var(--muted); margin-bottom:6px;">${d ? d.name : '-'} • ${isHlr ? 'Serial: ' + s.serial_number : 'MZ: ' + (s.mz_code || '-')}</div><div class="row-flex">${s.status === 'In Stock' ? `<button class="btn btn-success btn-sm" style="flex:1;" onclick="openSellSim(${s.id})">✅ Sell</button>` : `<button class="btn btn-warning btn-sm" onclick="markUnsold(${s.id})">↩️ Unsold</button>`}${currentUser.role === 'admin' ? `<button class="btn btn-secondary btn-sm" onclick="openEditSimModal(${s.id})">✏️ Transfer</button><button class="btn btn-danger btn-sm" onclick="deleteSim(${s.id})">🗑️</button>` : ''}</div></div>`;
+    const isData = s.stock_type === 'DATA';
+    const itemCls = s.status === 'Sold' ? 'sold' : (isHlr ? 'hlr' : (isData ? 'data' : ''));
+    const badgeTxt = s.status === 'Sold' ? (s.sale_type || 'Sold') : (isHlr ? 'HLR' : (isData ? 'Data SIM' : 'In Stock'));
+    const subMeta = isHlr ? 'Serial: ' + (s.serial_number || '-') : (isData ? `Serial: ${s.serial_number || '-'} • MZ: ${s.mz_code || '-'}` : 'MZ: ' + (s.mz_code || '-'));
+    return `<div class="card sim-item ${itemCls}"><div class="card-title"><span>${s.sim_number || '(Blank) ' + (s.serial_number || '')}</span><span class="badge ${s.status === 'Sold' ? 'bg-green' : (isData ? 'bg-teal' : 'bg-blue')}">${badgeTxt}</span></div><div style="font-size:12px; color:var(--muted); margin-bottom:6px;">${d ? d.name : '-'} • ${subMeta}</div><div class="row-flex">${s.status === 'In Stock' ? `<button class="btn btn-success btn-sm" style="flex:1;" onclick="openSellSim(${s.id})">✅ Sell</button>` : `<button class="btn btn-warning btn-sm" onclick="markUnsold(${s.id})">↩️ Unsold</button>`}${currentUser.role === 'admin' ? `<button class="btn btn-secondary btn-sm" onclick="openEditSimModal(${s.id})">✏️ Transfer</button><button class="btn btn-danger btn-sm" onclick="deleteSim(${s.id})">🗑️</button>` : ''}</div></div>`;
   }).join('') || '<div style="text-align:center; padding:30px; color:var(--muted);">ڪو به اسٽاڪ نه مليو.</div>';
 }
 
@@ -1425,9 +1456,9 @@ async function issueSelectedPoolToUser() {
   const toIssue = adminPool.filter(p => selectedPoolIds.has(p.id));
   const now = Date.now();
   const recs = toIssue.map((p, i) => ({
-    id: now + i, dso_id: userId, stock_type: p.kind === 'HLR' ? 'HLR' : 'SIM',
+    id: now + i, dso_id: userId, stock_type: p.kind === 'HLR' ? 'HLR' : (p.kind === 'DATA' ? 'DATA' : 'SIM'),
     sim_number: p.kind === 'HLR' ? '' : p.value, mz_code: p.mz || '',
-    serial_number: p.kind === 'HLR' ? p.value : '', status: 'In Stock',
+    serial_number: (p.kind === 'HLR' || p.kind === 'DATA') ? (p.kind === 'DATA' ? (p.mz || p.value) : p.value) : '', status: 'In Stock',
     sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0
   }));
   sims = [...recs, ...sims];
@@ -1475,6 +1506,7 @@ async function saveUserTargetSlabs() {
   if (u) await pushOrQueue('dso_users', u);
   showToast('Target & Slabs saved!');
 }
+
 
 function getCsrStats(userId) {
   const uLedger = ledger.filter(l => String(l.dso_id) === String(userId));
@@ -1638,24 +1670,6 @@ async function saveCsrSettlement() {
   showToast('CSR Cash entry saved!');
 }
 
+
 function openQueueInspector() {
-  const box = document.getElementById('queueInspectorBody');
-  if (!syncQueue.length) {
-    box.innerHTML = '<div class="info-banner">Queue خالي آهي (0 pending).</div>';
-  } else {
-    box.innerHTML = syncQueue.map((op, idx) => `
-      <div class="tx-row" style="flex-direction:column; align-items:stretch; gap:4px;">
-        <div style="display:flex; justify-content:space-between;">
-          <b>#${idx + 1} • ${op.table} (${op.action})</b>
-          <span class="badge bg-red">ID: ${op.id}</span>
-        </div>
-        <div style="font-size:11px; color:var(--danger); word-break:break-word;">${op.lastError || 'Waiting for sync...'}</div>
-        <pre class="sql-box" style="max-height:110px;">${escXml(JSON.stringify(op.row || {}, null, 2))}</pre>
-      </div>
-    `).join('');
-  }
-  document.getElementById('queueModal').classList.add('open');
-}
-</script>
-</body>
-</html>
+  const box = document.getElementById('queueInspec
