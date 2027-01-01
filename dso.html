@@ -300,7 +300,7 @@
       </div>
       <div class="row-2" style="margin-bottom:8px;">
         <button class="btn btn-outline" onclick="copySQL()">📋 Copy SQL</button>
-        <button class="btn btn-danger" onclick="clearPendingQueue()">🗑️ Queue (<span id="queueCount">0</span>)</button>
+        <button class="btn btn-warning" onclick="openQueueInspector()">🔍 Inspect (<span id="queueCount">0</span>)</button>
       </div>
       <pre class="sql-box" id="sqlPreview"></pre>
     </div>
@@ -317,6 +317,17 @@
 </div>
 
 <!-- MODALS -->
+
+<div class="modal-backdrop" id="queueModal">
+  <div class="modal">
+    <div class="modal-header"><h2>🔍 Pending Queue Inspector</h2><button class="close-btn" onclick="closeModal('queueModal')">&times;</button></div>
+    <div id="queueInspectorBody"></div>
+    <div class="row-2" style="margin-top:10px;">
+      <button class="btn btn-primary" onclick="flushQueueAndSync(false); openQueueInspector();">🔄 Retry Sync</button>
+      <button class="btn btn-danger" onclick="clearPendingQueue(); closeModal('queueModal');">🗑️ Clear Queue</button>
+    </div>
+  </div>
+</div>
 
 <!-- CSR DESK MODAL -->
 <div class="modal-backdrop" id="csrDeskModal">
@@ -397,7 +408,6 @@
     <div id="csrRecentLogs" style="margin-top:8px;"></div>
   </div>
 </div>
-
 
 <!-- ADMIN AVAILABLE POOL MODAL -->
 <div class="modal-backdrop" id="adminPoolModal">
@@ -686,7 +696,6 @@ async function sendResetOtp() {
   const email = document.getElementById('forgotEmail').value.trim();
   if (!email) { showToast('Enter Admin Email'); return; }
   const { url, key } = getSb();
-  // Try Supabase Auth OTP / recovery first
   try {
     const r = await fetch(`${url}/auth/v1/recover`, {
       method: 'POST',
@@ -699,7 +708,6 @@ async function sendResetOtp() {
       return;
     }
   } catch (e) {}
-  // Local/Fallback OTP verification flow
   const code = String(Math.floor(100000 + Math.random() * 900000));
   localStorage.setItem(KEYS.otpCode, code);
   localStorage.setItem(KEYS.adminEmail, email);
@@ -1256,21 +1264,33 @@ async function deleteOrQueue(table, id) {
   if (!navigator.onLine) { setStatusStrip(`Offline Deleted (${syncQueue.length} pending)`,''); showToast('Deleted Offline!'); return; }
   await flushQueue(true);
 }
+let lastQueueError = '';
 async function flushQueue(silent) {
   if (!navigator.onLine || !syncQueue.length) return;
   const { url } = getSb();
   const rem = [];
+  lastQueueError = '';
   for (const op of syncQueue) {
     try {
       const r = op.action === 'delete'
         ? await fetch(`${url}/rest/v1/${op.table}?id=eq.${op.id}`, {method:'DELETE',headers:sbHeaders()})
-        : await fetch(`${url}/rest/v1/${op.table}?on_conflict=id`, {method:'POST',headers:{...sbHeaders(),'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([op.row])});
-      if (!r.ok) rem.push(op);
-    } catch (e) { rem.push(op); }
+        : await fetch(`${url}/rest/v1/${op.table}?on_conflict=id`, {method:'POST',headers:{...sbHeaders(),'Prefer':'resolution=merge-duplicates,return=representation'},body:JSON.stringify([op.row])});
+      if (!r.ok) {
+        let errTxt = '';
+        try { errTxt = await r.text(); } catch (e2) {}
+        op.lastError = `HTTP ${r.status}: ${errTxt.slice(0, 140)}`;
+        lastQueueError = `${op.table}#${op.id} -> ${op.lastError}`;
+        rem.push(op);
+      }
+    } catch (e) {
+      op.lastError = e?.message || 'Network error';
+      lastQueueError = `${op.table}#${op.id} -> ${op.lastError}`;
+      rem.push(op);
+    }
   }
   syncQueue = rem; saveLocal();
   if (!syncQueue.length) { setStatusStrip('Supabase Live Synced!','ok'); if(!silent) showToast('Synced!'); }
-  else setStatusStrip(`Pending Queue: ${syncQueue.length}`,'err');
+  else setStatusStrip(`Pending Queue: ${syncQueue.length} (${lastQueueError})`,'err');
 }
 async function flushQueueAndSync(silent) {
   if (!navigator.onLine) { setStatusStrip(`Offline (${syncQueue.length} queued)`,''); return; }
@@ -1456,7 +1476,6 @@ async function saveUserTargetSlabs() {
   showToast('Target & Slabs saved!');
 }
 
-
 function getCsrStats(userId) {
   const uLedger = ledger.filter(l => String(l.dso_id) === String(userId));
   const sum = t => uLedger.filter(l => l.entry_type === t).reduce((a, b) => a + Number(b.amount || 0), 0);
@@ -1619,6 +1638,24 @@ async function saveCsrSettlement() {
   showToast('CSR Cash entry saved!');
 }
 
+function openQueueInspector() {
+  const box = document.getElementById('queueInspectorBody');
+  if (!syncQueue.length) {
+    box.innerHTML = '<div class="info-banner">Queue خالي آهي (0 pending).</div>';
+  } else {
+    box.innerHTML = syncQueue.map((op, idx) => `
+      <div class="tx-row" style="flex-direction:column; align-items:stretch; gap:4px;">
+        <div style="display:flex; justify-content:space-between;">
+          <b>#${idx + 1} • ${op.table} (${op.action})</b>
+          <span class="badge bg-red">ID: ${op.id}</span>
+        </div>
+        <div style="font-size:11px; color:var(--danger); word-break:break-word;">${op.lastError || 'Waiting for sync...'}</div>
+        <pre class="sql-box" style="max-height:110px;">${escXml(JSON.stringify(op.row || {}, null, 2))}</pre>
+      </div>
+    `).join('');
+  }
+  document.getElementById('queueModal').classList.add('open');
+}
 </script>
 </body>
 </html>
