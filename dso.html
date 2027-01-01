@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Ufone Daharki — DSO, Stall Boy & Shop Portal v6</title>
+<title>Ufone Daharki — DSO, Stall Boy, Shop & CSR Portal v7</title>
 <style>
   :root {
     --primary: #0f766e;
@@ -215,6 +215,7 @@
       <button class="pill" onclick="setRoleFilter('dso', this)">DSO</button>
       <button class="pill" onclick="setRoleFilter('stall_boy', this)">Stall Boy</button>
       <button class="pill" onclick="setRoleFilter('shop', this)">Shop (دڪاندار)</button>
+      <button class="pill" onclick="setRoleFilter('csr', this)">CSR</button>
     </div>
     <div id="userListContainer"></div>
   </div>
@@ -317,6 +318,87 @@
 
 <!-- MODALS -->
 
+<!-- CSR DESK MODAL -->
+<div class="modal-backdrop" id="csrDeskModal">
+  <div class="modal">
+    <div class="modal-header"><h2>🎧 CSR Desk — <span id="csrDeskName"></span></h2><button class="close-btn" onclick="closeModal('csrDeskModal')">&times;</button></div>
+    <input type="hidden" id="csrDeskUserId">
+
+    <div class="summary-grid" style="margin-bottom:10px;">
+      <div class="sum-card"><div class="lbl">Load Received / Sold</div><div class="val" style="font-size:14px;" id="csrLoadSummary">0 / 0</div><div style="font-size:11px; color:var(--muted);" id="csrLoadRem">Bal: 0</div></div>
+      <div class="sum-card"><div class="lbl">Load Comm (2.5%)</div><div class="val" style="color:var(--success); font-size:15px;" id="csrLoadComm">Rs. 0</div></div>
+      <div class="sum-card"><div class="lbl">Cash Collected</div><div class="val" style="color:var(--info); font-size:15px;" id="csrCashCollected">Rs. 0</div></div>
+      <div class="sum-card"><div class="lbl">Remaining Cash</div><div class="val" style="color:var(--danger); font-size:15px;" id="csrCashRem">Rs. 0</div></div>
+    </div>
+
+    <div class="pills" style="margin-bottom:8px;">
+      <button class="pill active" id="csrTabLoad" onclick="switchCsrTab('load')">📲 Load Sale</button>
+      <button class="pill" id="csrTabActivity" onclick="switchCsrTab('activity')">📱 SIM / eSIM / HLR / Disown</button>
+      <button class="pill" id="csrTabSettle" onclick="switchCsrTab('settle')">💵 Cash & Market</button>
+    </div>
+
+    <!-- TAB 1: LOAD SALE -->
+    <div id="csrPanelLoad" class="card" style="background:#f8fafc;">
+      <div class="form-group"><label>Load Sold Amount (Rs.)</label><input type="number" id="csrLoadSoldAmt" placeholder="1000"></div>
+      <div class="form-group"><label>Customer / Note</label><input type="text" id="csrLoadSoldNote" placeholder="Retailer load sale"></div>
+      <button class="btn btn-purple btn-block" onclick="saveCsrLoadSale()">💾 Record Load Sale</button>
+    </div>
+
+    <!-- TAB 2: SIM / eSIM / HLR / HVC / DISOWN -->
+    <div id="csrPanelActivity" class="card" style="background:#f8fafc; display:none;">
+      <div class="form-group">
+        <label>Activity Type</label>
+        <select id="csrActType" onchange="toggleCsrHlrSelect()">
+          <option value="replace_hlr">🔄 SIM Replacement (HLR مائنس ٿيندي)</option>
+          <option value="new_sim">📱 New SIM Sale</option>
+          <option value="esim">💳 eSIM Sale</option>
+          <option value="hvc">📦 HVC Package Sale</option>
+          <option value="disown">🚫 SIM Disown</option>
+        </select>
+      </div>
+      <div class="form-group" id="csrHlrPickWrap">
+        <label>Select CSR HLR Stock (مائنس ٿيندي)</label>
+        <select id="csrHlrSelect"></select>
+      </div>
+      <div class="row-2">
+        <div class="form-group"><label>Mobile / SIM / Serial</label><input type="text" id="csrActNum" placeholder="0333xxxxxxx"></div>
+        <div class="form-group"><label>Rate Collected (Rs. — ڪابه فڪس ناهي)</label><input type="number" id="csrActRate" placeholder="0"></div>
+      </div>
+      <div class="form-group"><label>Note</label><input type="text" id="csrActNote" placeholder="Activity details"></div>
+      <button class="btn btn-success btn-block" onclick="saveCsrActivity()">✅ Save Activity & Update Cash</button>
+    </div>
+
+    <!-- TAB 3: CASH SETTLEMENT & MARKET EASYLOAD SHOP -->
+    <div id="csrPanelSettle" class="card" style="background:#f8fafc; display:none;">
+      <div class="form-group">
+        <label>Settlement / Cash Out Type</label>
+        <select id="csrSettleType" onchange="toggleCsrShopFields()">
+          <option value="give_dso">🤝 Given to DSO (DSO کي ڏنل)</option>
+          <option value="expense">🧾 Expense (خرچو)</option>
+          <option value="bank_return">🏦 Returned to Bank (بينڪ موڪليل)</option>
+          <option value="office_admin">🏢 Cash to Admin Office (آفيس ڪيش)</option>
+          <option value="market_shop">🏪 Market EasyLoad Shop Cash (دڪان واري کان مليل)</option>
+        </select>
+      </div>
+      <div class="form-group" id="csrDsoPickWrap">
+        <label>Select DSO</label>
+        <select id="csrSettleDso"></select>
+      </div>
+      <div id="csrShopFieldsWrap" style="display:none;">
+        <div class="row-2">
+          <div class="form-group"><label>EasyLoad Shop Phone #</label><input type="tel" id="csrShopPhone" placeholder="0333xxxxxxx"></div>
+          <div class="form-group"><label>Shop Name / Note</label><input type="text" id="csrShopNote" placeholder="Shop cash"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Amount (Rs.)</label><input type="number" id="csrSettleAmt" placeholder="0"></div>
+      <button class="btn btn-primary btn-block" onclick="saveCsrSettlement()">💾 Save Cash Entry</button>
+    </div>
+
+    <div id="csrRecentLogs" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+
 <!-- ADMIN AVAILABLE POOL MODAL -->
 <div class="modal-backdrop" id="adminPoolModal">
   <div class="modal">
@@ -385,6 +467,7 @@
         <option value="dso">DSO</option>
         <option value="stall_boy">Stall Boy</option>
         <option value="shop">Shop (دڪاندار)</option>
+        <option value="csr">CSR</option>
       </select>
     </div>
     <div class="form-group"><label>نالو (Name / Shop Name)</label><input type="text" id="userName"></div>
@@ -396,7 +479,10 @@
       <div class="form-group"><label>Load Number (0333xxxxxxx)</label><input type="tel" id="userLoadNum" placeholder="03331234567"></div>
       <div class="form-group"><label>WhatsApp Phone (9233...)</label><input type="tel" id="userPhone" placeholder="92331234567"></div>
     </div>
-    <div class="form-group"><label>Default Commission (Admin ريفرنس)</label><input type="number" id="userComm" value="50"></div>
+    <div class="row-2">
+      <div class="form-group"><label>Default Commission (Admin ريفرنس)</label><input type="number" id="userComm" value="50"></div>
+      <div class="form-group"><label>Load Comm % (CSR: 2.5%)</label><input type="number" step="0.1" id="userLoadCommPct" value="2.5"></div>
+    </div>
     <div class="row-2">
       <div class="form-group"><label>Monthly Target (مھانھ ٽارگيٽ)</label><input type="number" id="userTarget" value="100"></div>
       <div class="form-group"><label>MNP Commission (Rs.)</label><input type="number" id="userMnpComm" value="100"></div>
@@ -708,6 +794,7 @@ function startApp() {
 function roleBadge(role) {
   if (role === 'stall_boy') return '<span class="badge bg-purple">Stall Boy</span>';
   if (role === 'shop') return '<span class="badge bg-amber">Shop</span>';
+  if (role === 'csr') return '<span class="badge bg-blue">CSR</span>';
   return '<span class="badge bg-teal">DSO</span>';
 }
 
@@ -839,6 +926,7 @@ function renderUsers() {
         <div class="prog-wrap"><div class="prog-bar" style="width:${getUserTargetStats(d.id).pct}%;"></div></div>
         <div class="row-flex">
           ${isAdmin ? `<button class="btn btn-purple btn-sm" onclick="openSendLoadModal(${d.id})">📲 Send Load</button>` : ''}
+          ${(d.role === 'csr') ? `<button class="btn btn-primary btn-sm" onclick="openCsrDesk(${d.id})">🎧 CSR Desk</button>` : ''}
           ${isAdmin ? `<button class="btn btn-info btn-sm" onclick="openTargetModal(${d.id})">🎯 Target</button>` : ''}
           <button class="btn btn-success btn-sm" style="flex:1;" onclick="shareWhatsApp(${d.id})">💬 WhatsApp</button>
           ${isAdmin ? `<button class="btn btn-secondary btn-sm" onclick="openUserModal(${d.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteAccountUser(${d.id})">Delete</button>` : ''}
@@ -915,6 +1003,7 @@ function openUserModal(id) {
     document.getElementById('userLoadNum').value = d.load_number || '';
     document.getElementById('userPhone').value = d.phone || '';
     document.getElementById('userComm').value = d.default_commission || 50;
+    document.getElementById('userLoadCommPct').value = d.load_comm_pct ?? 2.5;
   } else {
     document.getElementById('userModalTitle').textContent = '+ نئون اڪائونٽ';
     document.getElementById('userRole').value = 'dso';
@@ -924,6 +1013,7 @@ function openUserModal(id) {
     document.getElementById('userLoadNum').value = '';
     document.getElementById('userPhone').value = '';
     document.getElementById('userComm').value = '50';
+    document.getElementById('userLoadCommPct').value = '2.5';
   }
   document.getElementById('userModal').classList.add('open');
 }
@@ -938,7 +1028,8 @@ async function saveAccountUser() {
     password: document.getElementById('userPassword').value.trim(),
     load_number: document.getElementById('userLoadNum').value.trim(),
     phone: document.getElementById('userPhone').value.trim(),
-    default_commission: Number(document.getElementById('userComm').value) || 0
+    default_commission: Number(document.getElementById('userComm').value) || 0,
+    load_comm_pct: Number(document.getElementById('userLoadCommPct').value) ?? 2.5
   };
   if (!obj.name || !obj.username) { showToast('Name & User ID required'); return; }
   if (editId) { const i = users.findIndex(x => x.id === Number(editId)); if (i !== -1) users[i] = obj; }
@@ -1363,6 +1454,169 @@ async function saveUserTargetSlabs() {
   saveLocal(); closeModal('targetModal'); renderAll();
   if (u) await pushOrQueue('dso_users', u);
   showToast('Target & Slabs saved!');
+}
+
+
+function getCsrStats(userId) {
+  const uLedger = ledger.filter(l => String(l.dso_id) === String(userId));
+  const sum = t => uLedger.filter(l => l.entry_type === t).reduce((a, b) => a + Number(b.amount || 0), 0);
+  const loadReceived = sum('load_given');
+  const loadSold = sum('csr_load_sold');
+  const loadRemaining = loadReceived - loadSold;
+  const u = users.find(x => String(x.id) === String(userId));
+  const pct = Number(u?.load_comm_pct ?? 2.5);
+  const loadComm = (loadSold * pct) / 100;
+
+  const actCash = sum('csr_activity_cash');
+  const marketShopCash = sum('csr_market_shop_cash');
+  const totalCollected = actCash + marketShopCash;
+
+  const givenDso = sum('csr_give_dso');
+  const expense = sum('csr_expense');
+  const bankReturn = sum('csr_bank_return');
+  const officeAdmin = sum('csr_office_admin');
+  const totalOut = givenDso + expense + bankReturn + officeAdmin;
+  const cashRemaining = totalCollected - totalOut;
+
+  const hlrCount = sims.filter(s => String(s.dso_id) === String(userId) && s.stock_type === 'HLR' && s.status === 'In Stock').length;
+  return { loadReceived, loadSold, loadRemaining, pct, loadComm, actCash, marketShopCash, totalCollected, givenDso, expense, bankReturn, officeAdmin, totalOut, cashRemaining, hlrCount };
+}
+
+function openCsrDesk(userId) {
+  const u = users.find(x => String(x.id) === String(userId));
+  if (!u) return;
+  document.getElementById('csrDeskUserId').value = u.id;
+  document.getElementById('csrDeskName').textContent = `${u.name} (${u.username})`;
+  const dsoOpts = users.filter(x => (x.role || 'dso') === 'dso');
+  document.getElementById('csrSettleDso').innerHTML = dsoOpts.length
+    ? dsoOpts.map(d => `<option value="${d.id}">${d.name} (${d.username})</option>`).join('')
+    : '<option value="">No DSO</option>';
+  switchCsrTab('load');
+  refreshCsrDesk();
+  document.getElementById('csrDeskModal').classList.add('open');
+}
+
+function switchCsrTab(tab) {
+  ['load', 'activity', 'settle'].forEach(t => {
+    document.getElementById('csrTab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
+    document.getElementById('csrPanel' + t.charAt(0).toUpperCase() + t.slice(1)).style.display = (t === tab ? 'block' : 'none');
+  });
+  toggleCsrHlrSelect();
+  toggleCsrShopFields();
+}
+
+function toggleCsrHlrSelect() {
+  const userId = document.getElementById('csrDeskUserId').value;
+  const actType = document.getElementById('csrActType').value;
+  const wrap = document.getElementById('csrHlrPickWrap');
+  wrap.style.display = actType === 'replace_hlr' ? 'block' : 'none';
+  const hlrs = sims.filter(s => String(s.dso_id) === String(userId) && s.stock_type === 'HLR' && s.status === 'In Stock');
+  document.getElementById('csrHlrSelect').innerHTML = hlrs.length
+    ? hlrs.map(h => `<option value="${h.id}">HLR: ${h.serial_number}</option>`).join('')
+    : '<option value="">No HLR in stock</option>';
+}
+
+function toggleCsrShopFields() {
+  const t = document.getElementById('csrSettleType').value;
+  document.getElementById('csrDsoPickWrap').style.display = t === 'give_dso' ? 'block' : 'none';
+  document.getElementById('csrShopFieldsWrap').style.display = t === 'market_shop' ? 'block' : 'none';
+}
+
+function refreshCsrDesk() {
+  const userId = Number(document.getElementById('csrDeskUserId').value);
+  const st = getCsrStats(userId);
+  document.getElementById('csrLoadSummary').textContent = `${st.loadReceived.toLocaleString()} / ${st.loadSold.toLocaleString()}`;
+  document.getElementById('csrLoadRem').textContent = `Bal: Rs. ${st.loadRemaining.toLocaleString()} • HLR: ${st.hlrCount}`;
+  document.getElementById('csrLoadComm').textContent = `Rs. ${st.loadComm.toLocaleString()}`;
+  document.getElementById('csrCashCollected').textContent = `Rs. ${st.totalCollected.toLocaleString()}`;
+  document.getElementById('csrCashRem').textContent = `Rs. ${st.cashRemaining.toLocaleString()}`;
+
+  const csrTypes = ['csr_load_sold','csr_activity_cash','csr_market_shop_cash','csr_give_dso','csr_expense','csr_bank_return','csr_office_admin'];
+  const logs = ledger.filter(l => String(l.dso_id) === String(userId) && csrTypes.includes(l.entry_type)).slice(0, 12);
+  document.getElementById('csrRecentLogs').innerHTML = logs.map(l => `
+    <div class="tx-row"><div><span class="badge bg-blue">${l.entry_type}</span><div style="font-size:11px; color:var(--muted);">${l.entry_date} • ${l.note || ''}</div></div><b>Rs. ${Number(l.amount).toLocaleString()}</b></div>
+  `).join('');
+}
+
+async function saveCsrLoadSale() {
+  const userId = Number(document.getElementById('csrDeskUserId').value);
+  const amt = Number(document.getElementById('csrLoadSoldAmt').value) || 0;
+  const note = document.getElementById('csrLoadSoldNote').value.trim();
+  if (!userId || amt <= 0) { showToast('Enter load sold amount'); return; }
+  const u = users.find(x => x.id === userId);
+  const pct = Number(u?.load_comm_pct ?? 2.5);
+  const comm = (amt * pct) / 100;
+  const entry = { id: Date.now(), dso_id: userId, entry_type: 'csr_load_sold', amount: amt, entry_date: new Date().toISOString().slice(0,10), note: `CSR Load Sold (Comm ${pct}% = Rs.${comm}) ${note ? '- '+note : ''}` };
+  ledger.unshift(entry);
+  saveLocal(); document.getElementById('csrLoadSoldAmt').value = ''; document.getElementById('csrLoadSoldNote').value = '';
+  refreshCsrDesk(); renderAll();
+  await pushOrQueue('dso_ledger', entry);
+  showToast(`Load Sale saved (Comm Rs.${comm})`);
+}
+
+async function saveCsrActivity() {
+  const userId = Number(document.getElementById('csrDeskUserId').value);
+  const actType = document.getElementById('csrActType').value;
+  const num = document.getElementById('csrActNum').value.trim();
+  const rate = Number(document.getElementById('csrActRate').value) || 0;
+  const note = document.getElementById('csrActNote').value.trim();
+  if (!userId) return;
+
+  if (actType === 'replace_hlr') {
+    const hlrId = Number(document.getElementById('csrHlrSelect').value);
+    const h = sims.find(x => x.id === hlrId);
+    if (!h) { showToast('No HLR selected'); return; }
+    h.status = 'Sold';
+    h.sale_type = 'Replacement';
+    h.sold_at = new Date().toISOString();
+    h.sim_number = num || h.sim_number;
+    await pushOrQueue('dso_sim_stock', h);
+  }
+
+  const labelMap = { replace_hlr: 'HLR Replacement', new_sim: 'New SIM', esim: 'eSIM', hvc: 'HVC Package', disown: 'SIM Disown' };
+  const entry = {
+    id: Date.now(), dso_id: userId, entry_type: 'csr_activity_cash', amount: rate,
+    entry_date: new Date().toISOString().slice(0,10),
+    note: `${labelMap[actType]} ${num ? '('+num+')' : ''} ${note ? '- '+note : ''}`
+  };
+  ledger.unshift(entry);
+  saveLocal(); document.getElementById('csrActNum').value = ''; document.getElementById('csrActRate').value = ''; document.getElementById('csrActNote').value = '';
+  toggleCsrHlrSelect(); refreshCsrDesk(); renderAll();
+  await pushOrQueue('dso_ledger', entry);
+  showToast('CSR Activity saved!');
+}
+
+async function saveCsrSettlement() {
+  const userId = Number(document.getElementById('csrDeskUserId').value);
+  const type = document.getElementById('csrSettleType').value;
+  const amt = Number(document.getElementById('csrSettleAmt').value) || 0;
+  if (!userId || amt <= 0) { showToast('Enter amount'); return; }
+
+  let entryType = type;
+  let note = '';
+  if (type === 'give_dso') {
+    entryType = 'csr_give_dso';
+    const d = users.find(x => String(x.id) === String(document.getElementById('csrSettleDso').value));
+    note = `Given to DSO: ${d ? d.name : ''}`;
+  } else if (type === 'expense') {
+    entryType = 'csr_expense'; note = 'CSR Expense';
+  } else if (type === 'bank_return') {
+    entryType = 'csr_bank_return'; note = 'Returned to Bank';
+  } else if (type === 'office_admin') {
+    entryType = 'csr_office_admin'; note = 'Cash to Admin Office';
+  } else if (type === 'market_shop') {
+    entryType = 'csr_market_shop_cash';
+    const ph = document.getElementById('csrShopPhone').value.trim();
+    const sn = document.getElementById('csrShopNote').value.trim();
+    note = `Market EasyLoad Shop (${ph || '-'}) ${sn ? '- '+sn : ''}`;
+  }
+
+  const entry = { id: Date.now(), dso_id: userId, entry_type: entryType, amount: amt, entry_date: new Date().toISOString().slice(0,10), note };
+  ledger.unshift(entry);
+  saveLocal(); document.getElementById('csrSettleAmt').value = ''; document.getElementById('csrShopPhone').value = ''; document.getElementById('csrShopNote').value = '';
+  refreshCsrDesk(); renderAll();
+  await pushOrQueue('dso_ledger', entry);
+  showToast('CSR Cash entry saved!');
 }
 
 </script>
