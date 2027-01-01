@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Ufone Daharki — DSO SIM, HLR, MNP & Ledger Portal v2</title>
+<title>Ufone Daharki — DSO SIM, HLR, MNP & Ledger Portal v3</title>
 <style>
   :root {
     --primary: #0f766e;
@@ -34,6 +34,11 @@
   .sync-badge { font-size: 10px; background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
   .logout-btn { background: rgba(255,255,255,0.18); border: none; color: white; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; }
+  .dot.offline { background: #fbbf24; }
+  .dot.error { background: #f87171; }
+  .status-strip { font-size: 11px; padding: 6px 12px; background: #fef3c7; color: #92400e; border-bottom: 1px solid #fde68a; display: none; }
+  .status-strip.ok { background: #dcfce7; color: #166534; border-bottom-color: #bbf7d0; }
+  .status-strip.err { background: #fee2e2; color: #991b1b; border-bottom-color: #fecaca; }
   .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
   .stat-box { background: rgba(255,255,255,0.14); padding: 6px 4px; border-radius: 8px; }
   .stat-val { font-size: 13px; font-weight: 800; }
@@ -87,7 +92,7 @@
   .sim-item { border-left: 4px solid var(--info); }
   .sim-item.hlr { border-left-color: var(--purple); }
   .sim-item.sold { border-left-color: var(--success); }
-  .sim-item.returned { border-left-color: var(--danger); }
+  pre.sql-box { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -98,7 +103,7 @@
 <div class="login-screen" id="loginScreen">
   <div class="login-card">
     <h1>DSO SIM & HLR Portal</h1>
-    <p>Ufone Franchise Daharki — v2</p>
+    <p>Ufone Franchise Daharki — v3</p>
     <div class="form-group">
       <label>Username / يوزرنيم</label>
       <input type="text" id="loginUser" placeholder="admin يا DSO username" autocomplete="off">
@@ -107,7 +112,7 @@
       <label>Password / پاسورڊ</label>
       <input type="password" id="loginPass" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
     </div>
-    <button class="btn btn-primary btn-block" onclick="doLogin()">لاگ ان ڪريو / Sign In</button>
+    <button class="btn btn-primary btn-block" id="loginBtn" onclick="doLogin()">لاگ ان ڪريو / Sign In</button>
     <div id="loginError" style="color:var(--danger); font-size:12px; text-align:center; margin-top:10px; display:none;">غلط يوزرنيم يا پاسورڊ!</div>
     <div style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border); font-size:11px; color:var(--muted); text-align:center;">
       Default Admin: <b>admin</b> / <b>admin123</b>
@@ -124,8 +129,8 @@
         <div class="header-sub" id="userBadge">Admin</div>
       </div>
       <div class="header-actions">
-        <div class="sync-badge" onclick="switchView('sync')">
-          <span class="dot"></span><span>Supabase</span>
+        <div class="sync-badge" onclick="syncAll(false)">
+          <span class="dot" id="syncDot"></span><span id="syncLabel">Supabase</span>
         </div>
         <button class="logout-btn" onclick="doLogout()">Logout</button>
       </div>
@@ -137,6 +142,7 @@
       <div class="stat-box"><div class="stat-val" id="hdrBalance">0</div><div class="stat-lbl">Net Bal</div></div>
     </div>
   </div>
+  <div class="status-strip" id="statusStrip"></div>
 
   <!-- VIEW: DASHBOARD & DAILY SUMMARY -->
   <div id="viewDashboard" class="container">
@@ -148,9 +154,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title">
-        <span>روزاني سيل سمري / Daily Summary</span>
-      </div>
+      <div class="card-title"><span>روزاني سيل سمري / Daily Summary</span></div>
       <div class="row-2" style="margin-bottom:8px;">
         <input type="date" id="dailyDateFilter" onchange="renderDashboard()">
         <select id="dailyDsoFilter" onchange="renderDashboard()"><option value="All">All DSOs</option></select>
@@ -225,19 +229,20 @@
   <!-- VIEW: SYNC / SQL -->
   <div id="viewSync" class="container" style="display:none;">
     <div class="info-banner">
-      <b>Supabase Live:</b> نوان ڪالمز (`stock_type`, `serial_number`, `sale_type`, `replacement_fee`) شامل آهن. هيٺان <b>Copy SQL</b> دٻائي Supabase SQL Editor ۾ Run ڪريو.
+      <b>Live Hosting Tip:</b> هن فائل کي <code>index.html</code> رکي GitHub Pages / Netlify Drop / Cloudflare Pages تي اپلوڊ ڪريو. پوءِ هيٺان SQL Supabase SQL Editor ۾ Run ڪريو.
     </div>
     <div class="card">
       <div class="form-group"><label>Supabase Project URL</label><input type="url" id="sbUrlInput"></div>
       <div class="form-group"><label>Supabase Anon Key</label><input type="text" id="sbKeyInput"></div>
       <div class="row-2" style="margin-bottom:8px;">
-        <button class="btn btn-primary" onclick="saveSbConfig()">Save Config</button>
+        <button class="btn btn-primary" onclick="saveSbConfig()">Save & Test</button>
         <button class="btn btn-secondary" onclick="syncAll(false)">🔄 Sync Now</button>
       </div>
-      <div class="row-2">
+      <div class="row-2" style="margin-bottom:8px;">
         <button class="btn btn-outline" onclick="copySQL()">📋 Copy SQL</button>
         <button class="btn btn-outline" onclick="exportStockCSV()">📥 Stock CSV</button>
       </div>
+      <pre class="sql-box" id="sqlPreview"></pre>
     </div>
   </div>
 
@@ -251,7 +256,7 @@
   </div>
 </div>
 
-<!-- MODAL: ADD/EDIT DSO -->
+<!-- MODALS -->
 <div class="modal-backdrop" id="dsoModal">
   <div class="modal">
     <div class="modal-header"><h2 id="dsoModalTitle">نئون DSO اڪائونٽ</h2><button class="close-btn" onclick="closeModal('dsoModal')">&times;</button></div>
@@ -262,33 +267,30 @@
       <div class="form-group"><label>Username</label><input type="text" id="dsoUsername"></div>
       <div class="form-group"><label>Password</label><input type="text" id="dsoPassword"></div>
     </div>
-    <div class="form-group"><label>Default Commission (Admin لاءِ ريفرنس)</label><input type="number" id="dsoComm" value="50"></div>
+    <div class="form-group"><label>Default Commission (Admin ريفرنس)</label><input type="number" id="dsoComm" value="50"></div>
     <button class="btn btn-primary btn-block" onclick="saveDso()">💾 محفوظ ڪريو</button>
   </div>
 </div>
 
-<!-- MODAL: SINGLE SIM -->
 <div class="modal-backdrop" id="singleSimModal">
   <div class="modal">
     <div class="modal-header"><h2>+ نئين سم اشو ڪريو</h2><button class="close-btn" onclick="closeModal('singleSimModal')">&times;</button></div>
     <div class="form-group"><label>DSO چونڊيو</label><select id="singleSimDso"></select></div>
-    <div class="form-group"><label>سم نمبر (SIM Number)</label><input type="tel" id="singleSimNum" placeholder="03331234567"></div>
-    <div class="form-group"><label>MZ Code / Serial</label><input type="text" id="singleSimMz" placeholder="MZ123456"></div>
+    <div class="form-group"><label>سم نمبر</label><input type="tel" id="singleSimNum" placeholder="03331234567"></div>
+    <div class="form-group"><label>MZ Code</label><input type="text" id="singleSimMz" placeholder="MZ123456"></div>
     <button class="btn btn-primary btn-block" onclick="issueSingleSim()">💾 اشو ڪريو</button>
   </div>
 </div>
 
-<!-- MODAL: HLR BLANK SERIAL -->
 <div class="modal-backdrop" id="hlrModal">
   <div class="modal">
     <div class="modal-header"><h2>+ HLR اسٽاڪ (خالي نمبر)</h2><button class="close-btn" onclick="closeModal('hlrModal')">&times;</button></div>
     <div class="form-group"><label>DSO چونڊيو</label><select id="hlrDso"></select></div>
-    <div class="form-group"><label>سيريل نمبر (Serial Number — Single يا Bulk هڪ هڪ لائين)</label><textarea id="hlrSerialText" rows="5" placeholder="8992030001&#10;8992030002"></textarea></div>
+    <div class="form-group"><label>سيريل نمبر (هر لائين ۾ هڪ)</label><textarea id="hlrSerialText" rows="5" placeholder="8992030001&#10;8992030002"></textarea></div>
     <button class="btn btn-purple btn-block" onclick="issueHlrStock()">💾 HLR سيريل اشو ڪريو</button>
   </div>
 </div>
 
-<!-- MODAL: BULK SIM -->
 <div class="modal-backdrop" id="bulkSimModal">
   <div class="modal">
     <div class="modal-header"><h2>📋 بلڪ ڪاپي پيسٽ (Bulk SIM)</h2><button class="close-btn" onclick="closeModal('bulkSimModal')">&times;</button></div>
@@ -299,67 +301,61 @@
   </div>
 </div>
 
-<!-- MODAL: SELL SIM / HLR (MNP / REPLACEMENT) -->
 <div class="modal-backdrop" id="sellSimModal">
   <div class="modal">
-    <div class="modal-header"><h2 id="sellModalTitle">سم وڪرو ڪريو</h2><button class="close-btn" onclick="closeModal('sellSimModal')">&times;</button></div>
+    <div class="modal-header"><h2>سم وڪرو ڪريو</h2><button class="close-btn" onclick="closeModal('sellSimModal')">&times;</button></div>
     <input type="hidden" id="sellSimId">
     <div class="card" style="background:#f8fafc;">
       <div style="font-weight:800; font-size:15px;" id="sellSimInfo"></div>
       <div style="font-size:12px; color:var(--muted);" id="sellSimSub"></div>
     </div>
-    <div class="form-group" id="sellTypeGroup">
-      <label>سيل جو قسم (Sale Type)</label>
+    <div class="form-group">
+      <label>سيل جو قسم</label>
       <select id="sellSaleType" onchange="toggleSellFields()">
-        <option value="New Sale">New Sale (نئين سم)</option>
-        <option value="MNP">MNP (پورٽ ان)</option>
-        <option value="Replacement">Replacement (ريپليسمينٽ — فيس ڪٽ ٿيندي)</option>
+        <option value="New Sale">New Sale</option>
+        <option value="MNP">MNP</option>
+        <option value="Replacement">Replacement (فيس ڪٽ ٿيندي)</option>
       </select>
     </div>
-    <div class="form-group" id="sellNumGroup">
-      <label>نمبر (Mobile Number — MNP / Replacement لاءِ لازمي)</label>
-      <input type="tel" id="sellMobileNum" placeholder="0333xxxxxxx">
-    </div>
+    <div class="form-group"><label>نمبر (MNP / Replacement لاءِ لازمي)</label><input type="tel" id="sellMobileNum" placeholder="0333xxxxxxx"></div>
     <div class="form-group" id="sellRepFeeGroup" style="display:none;">
-      <label style="color:var(--danger);">Replacement Fee (Rs. — DSO اڪائونٽ مان ڪٽ ٿيندي)</label>
-      <input type="number" id="sellRepFee" placeholder="مثال: 500">
+      <label style="color:var(--danger);">Replacement Fee (Rs. — ڪٽوتي)</label>
+      <input type="number" id="sellRepFee" placeholder="500">
     </div>
-    <div class="form-group"><label>نوٽ / گراهڪ (Optional)</label><input type="text" id="sellSimNote" placeholder="Customer note"></div>
+    <div class="form-group"><label>نوٽ</label><input type="text" id="sellSimNote"></div>
     <button class="btn btn-success btn-block" onclick="confirmSellSim()">✅ محفوظ ڪريو</button>
   </div>
 </div>
 
-<!-- MODAL: ADMIN SET COMMISSION -->
 <div class="modal-backdrop" id="commModal">
   <div class="modal">
     <div class="modal-header"><h2>💰 ڪميشن سيٽ ڪريو (Admin Only)</h2><button class="close-btn" onclick="closeModal('commModal')">&times;</button></div>
     <input type="hidden" id="commSimId">
     <div class="card" style="background:#f8fafc;" id="commSimInfo"></div>
-    <div class="form-group"><label>ڪميشن رقم (Commission Rs.)</label><input type="number" id="commAmount" placeholder="50"></div>
+    <div class="form-group"><label>ڪميشن رقم (Rs.)</label><input type="number" id="commAmount"></div>
     <button class="btn btn-primary btn-block" onclick="saveAdminCommission()">💾 ڪميشن سيٽ ڪريو</button>
   </div>
 </div>
 
-<!-- MODAL: LEDGER -->
 <div class="modal-backdrop" id="ledgerModal">
   <div class="modal">
     <div class="modal-header"><h2 id="ledgerModalTitle">ليڊجر انٽري</h2><button class="close-btn" onclick="closeModal('ledgerModal')">&times;</button></div>
     <input type="hidden" id="ledgerEditId">
     <div class="form-group"><label>DSO چونڊيو</label><select id="ledgerDso"></select></div>
     <div class="form-group">
-      <label>قسم (Entry Type)</label>
+      <label>قسم</label>
       <select id="ledgerType">
-        <option value="load_given">Load Given (لوڊ ڏنو)</option>
-        <option value="cash_given">Cash Given (ڪيش ڏني)</option>
-        <option value="expense">Expense / Kharcha (خرچو)</option>
-        <option value="commission">Commission Earned (Admin)</option>
-        <option value="replacement_fee">Replacement Fee (اڪائونٽ مان ڪٽوتي)</option>
-        <option value="payment_received">Cash Received / Taken (وصول ڪيل)</option>
+        <option value="load_given">Load Given</option>
+        <option value="cash_given">Cash Given</option>
+        <option value="expense">Expense</option>
+        <option value="commission">Commission (Admin)</option>
+        <option value="replacement_fee">Replacement Fee (-)</option>
+        <option value="payment_received">Cash Received</option>
       </select>
     </div>
-    <div class="form-group"><label>رقم (Amount Rs.)</label><input type="number" id="ledgerAmount"></div>
-    <div class="form-group"><label>تاريخ (Date)</label><input type="date" id="ledgerDate"></div>
-    <div class="form-group"><label>تفصيل / نوٽ</label><input type="text" id="ledgerNote"></div>
+    <div class="form-group"><label>رقم (Rs.)</label><input type="number" id="ledgerAmount"></div>
+    <div class="form-group"><label>تاريخ</label><input type="date" id="ledgerDate"></div>
+    <div class="form-group"><label>تفصيل</label><input type="text" id="ledgerNote"></div>
     <button class="btn btn-primary btn-block" onclick="saveLedgerEntry()">💾 محفوظ ڪريو</button>
   </div>
 </div>
@@ -368,13 +364,35 @@
 const DEFAULT_SB_URL = 'https://egzvuuxxkhdukcxjapjv.supabase.co';
 const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnenZ1dXh4a2hkdWtjeGphcGp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Nzg0NzcsImV4cCI6MjExMjU1NDQ3N30.ntDpPwzDfJebTdYXbYYSxdtW3eON7GXs3ffF6Pkufqc';
 
+const SQL_SCRIPT = `CREATE TABLE IF NOT EXISTS public.dso_users (
+  id BIGINT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '',
+  username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, default_commission NUMERIC(10,2) DEFAULT 50
+);
+CREATE TABLE IF NOT EXISTS public.dso_sim_stock (
+  id BIGINT PRIMARY KEY, dso_id BIGINT REFERENCES public.dso_users(id) ON DELETE SET NULL,
+  stock_type TEXT DEFAULT 'SIM', sim_number TEXT DEFAULT '', mz_code TEXT DEFAULT '',
+  serial_number TEXT DEFAULT '', status TEXT DEFAULT 'In Stock', sale_type TEXT DEFAULT '',
+  commission NUMERIC(10,2) DEFAULT 0, replacement_fee NUMERIC(10,2) DEFAULT 0,
+  issued_at TIMESTAMPTZ DEFAULT NOW(), sold_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS public.dso_ledger (
+  id BIGINT PRIMARY KEY, dso_id BIGINT REFERENCES public.dso_users(id) ON DELETE CASCADE,
+  sim_id BIGINT, entry_type TEXT NOT NULL, amount NUMERIC(12,2) NOT NULL,
+  entry_date TEXT, note TEXT DEFAULT ''
+);
+ALTER TABLE public.dso_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dso_sim_stock ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dso_ledger ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow all dso_users" ON public.dso_users;
+DROP POLICY IF EXISTS "Allow all dso_sim_stock" ON public.dso_sim_stock;
+DROP POLICY IF EXISTS "Allow all dso_ledger" ON public.dso_ledger;
+CREATE POLICY "Allow all dso_users" ON public.dso_users FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all dso_sim_stock" ON public.dso_sim_stock FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow all dso_ledger" ON public.dso_ledger FOR ALL USING (true) WITH CHECK (true);`;
+
 const KEYS = {
-  dsos: 'dso_v2_users',
-  sims: 'dso_v2_sims',
-  ledger: 'dso_v2_ledger',
-  session: 'dso_v2_session',
-  sbUrl: 'dso_portal_sb_url',
-  sbKey: 'dso_portal_sb_key'
+  dsos: 'dso_v3_users', sims: 'dso_v3_sims', ledger: 'dso_v3_ledger',
+  session: 'dso_v3_session', sbUrl: 'dso_portal_sb_url', sbKey: 'dso_portal_sb_key'
 };
 
 let dsos = [], sims = [], ledger = [], currentUser = null, simStatusFilter = 'All';
@@ -382,7 +400,17 @@ let dsos = [], sims = [], ledger = [], currentUser = null, simStatusFilter = 'Al
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.style.display = 'block';
-  setTimeout(() => { t.style.display = 'none'; }, 2600);
+  setTimeout(() => { t.style.display = 'none'; }, 2800);
+}
+function setStatusStrip(msg, type) {
+  const el = document.getElementById('statusStrip');
+  const dot = document.getElementById('syncDot');
+  const lbl = document.getElementById('syncLabel');
+  el.style.display = 'block';
+  el.className = 'status-strip ' + (type || '');
+  el.textContent = msg;
+  dot.className = 'dot ' + (type === 'err' ? 'error' : (type === 'ok' ? '' : 'offline'));
+  lbl.textContent = type === 'err' ? 'Sync Error' : (type === 'ok' ? 'Live OK' : 'Local');
 }
 function getSb() {
   return {
@@ -405,11 +433,21 @@ function saveLocal() {
   localStorage.setItem(KEYS.ledger, JSON.stringify(ledger));
 }
 
-function doLogin() {
+async function doLogin() {
   loadLocal();
   const u = document.getElementById('loginUser').value.trim().toLowerCase();
   const p = document.getElementById('loginPass').value;
   const err = document.getElementById('loginError');
+
+  // Pull latest DSO users from Supabase so new devices can log in
+  if (navigator.onLine) {
+    try {
+      const { url } = getSb();
+      const r = await fetch(`${url}/rest/v1/dso_users?select=*`, { headers: sbHeaders() });
+      if (r.ok) { const d = await r.json(); if (Array.isArray(d) && d.length) { dsos = d; saveLocal(); } }
+    } catch (e) {}
+  }
+
   if (u === 'admin' && p === 'admin123') {
     currentUser = { role: 'admin', name: 'Admin', username: 'admin', id: null };
   } else {
@@ -447,9 +485,10 @@ function startApp() {
   const cfg = getSb();
   document.getElementById('sbUrlInput').value = cfg.url;
   document.getElementById('sbKeyInput').value = cfg.key;
+  document.getElementById('sqlPreview').textContent = SQL_SCRIPT;
 
   renderAll();
-  if (navigator.onLine) syncAll(true);
+  syncAll(true);
 }
 
 function populateDsoSelects() {
@@ -477,22 +516,12 @@ function getDsoStats(dsoId) {
   const soldAll = dSims.filter(s => s.status === 'Sold');
   const mnpCount = soldAll.filter(s => s.sale_type === 'MNP').length;
   const repCount = soldAll.filter(s => s.sale_type === 'Replacement').length;
-
   const dLedger = ledger.filter(l => String(l.dso_id) === String(dsoId));
   const sum = t => dLedger.filter(l => l.entry_type === t).reduce((a, b) => a + Number(b.amount || 0), 0);
-
-  const loadGiven = sum('load_given');
-  const cashGiven = sum('cash_given');
-  const expense = sum('expense');
-  const comm = sum('commission');
-  const repFee = sum('replacement_fee');
-  const received = sum('payment_received');
-
-  // Replacement fee is deducted from DSO account (reduces what franchise owes DSO / adds to net balance due from DSO)
-  const totalGiven = loadGiven + cashGiven + expense;
-  const netBalance = (totalGiven + comm - repFee) - received;
-
-  return { inStock, sold: soldAll.length, mnpCount, repCount, loadGiven, cashGiven, expense, comm, repFee, received, totalGiven, netBalance };
+  const loadGiven = sum('load_given'), cashGiven = sum('cash_given'), expense = sum('expense');
+  const comm = sum('commission'), repFee = sum('replacement_fee'), received = sum('payment_received');
+  const netBalance = (loadGiven + cashGiven + expense + comm - repFee) - received;
+  return { inStock, sold: soldAll.length, mnpCount, repCount, loadGiven, cashGiven, expense, comm, repFee, received, netBalance };
 }
 
 function renderAll() {
@@ -530,26 +559,18 @@ function renderDashboard() {
   document.getElementById('hdrSold').textContent = tSold;
   document.getElementById('hdrMnp').textContent = tMnp;
   document.getElementById('hdrBalance').textContent = tNet.toLocaleString();
-
   document.getElementById('sumInStock').textContent = tIn;
   document.getElementById('sumSold').textContent = `${tSold} (${tMnp} MNP)`;
   document.getElementById('sumComm').textContent = `Rs. ${tComm.toLocaleString()}`;
   document.getElementById('sumNet').textContent = `Rs. ${tNet.toLocaleString()}`;
   document.getElementById('dashDsoList').innerHTML = html || '<div style="text-align:center; padding:12px; color:var(--muted); font-size:13px;">اڃا ڪو به DSO ناهي.</div>';
 
-  // Daily Summary of Sold Numbers & Commission
   const dt = document.getElementById('dailyDateFilter').value;
   const dsoF = currentUser.role === 'dso' ? String(currentUser.id) : document.getElementById('dailyDsoFilter').value;
-  const soldToday = sims.filter(s => {
-    if (s.status !== 'Sold') return false;
-    if (dsoF !== 'All' && String(s.dso_id) !== String(dsoF)) return false;
-    if (dt && (s.sold_at || '').slice(0, 10) !== dt) return false;
-    return true;
-  });
+  const soldToday = sims.filter(s => s.status === 'Sold' && (dsoF === 'All' || String(s.dso_id) === String(dsoF)) && (!dt || (s.sold_at || '').slice(0, 10) === dt));
 
   document.getElementById('dailySummaryList').innerHTML = soldToday.map(s => {
     const d = dsos.find(x => String(x.id) === String(s.dso_id));
-    const commVal = Number(s.commission || 0);
     return `
       <div class="tx-row" style="flex-direction:column; align-items:stretch; gap:5px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -557,7 +578,7 @@ function renderDashboard() {
           <span class="badge ${s.sale_type === 'MNP' ? 'bg-purple' : (s.sale_type === 'Replacement' ? 'bg-red' : 'bg-green')}">${s.sale_type || 'New Sale'}</span>
         </div>
         <div style="font-size:11px; color:var(--muted);">
-          DSO: <b>${d ? d.name : '-'}</b> • ${s.serial_number ? 'SR: '+s.serial_number : 'MZ: '+(s.mz_code||'-')} • Comm: <b style="color:var(--primary);">Rs. ${commVal}</b>
+          DSO: <b>${d ? d.name : '-'}</b> • Comm: <b style="color:var(--primary);">Rs. ${Number(s.commission || 0)}</b>
           ${s.replacement_fee ? ` • Rep Fee: <b style="color:var(--danger);">-Rs. ${s.replacement_fee}</b>` : ''}
         </div>
         <div class="row-flex">
@@ -602,7 +623,6 @@ function setSimStatus(st, btn) {
 function renderStock() {
   const q = document.getElementById('simSearch').value.toLowerCase().trim();
   const dsoFilter = currentUser.role === 'dso' ? String(currentUser.id) : document.getElementById('simDsoFilter').value;
-
   const filtered = sims.filter(s => {
     if (dsoFilter !== 'All' && String(s.dso_id) !== String(dsoFilter)) return false;
     if (simStatusFilter === 'In Stock' && s.status !== 'In Stock') return false;
@@ -617,9 +637,8 @@ function renderStock() {
   document.getElementById('stockListContainer').innerHTML = filtered.slice(0, 150).map(s => {
     const dso = dsos.find(d => String(d.id) === String(s.dso_id));
     const isHlr = s.stock_type === 'HLR';
-    const cls = s.status === 'Sold' ? 'sold' : (isHlr ? 'hlr' : '');
     return `
-      <div class="card sim-item ${cls}">
+      <div class="card sim-item ${s.status === 'Sold' ? 'sold' : (isHlr ? 'hlr' : '')}">
         <div class="card-title">
           <span>${s.sim_number ? s.sim_number : '(Blank HLR) ' + (s.serial_number || '')}</span>
           <span class="badge ${s.status === 'Sold' ? 'bg-green' : (isHlr ? 'bg-purple' : 'bg-blue')}">${s.status === 'Sold' ? (s.sale_type || 'Sold') : (isHlr ? 'HLR' : 'In Stock')}</span>
@@ -628,9 +647,7 @@ function renderStock() {
           ${isHlr ? `Serial: <b>${s.serial_number || '-'}</b>` : `MZ: <b>${s.mz_code || '-'}</b>`} • DSO: <b>${dso ? dso.name : '-'}</b>
         </div>
         ${s.status === 'In Stock' ? `
-          <div class="row-flex">
-            <button class="btn btn-success btn-sm" style="flex:1;" onclick="openSellSim(${s.id})">${isHlr ? '✅ MNP / Replace / Sell' : '✅ Sell'}</button>
-          </div>
+          <button class="btn btn-success btn-sm btn-block" onclick="openSellSim(${s.id})">${isHlr ? '✅ MNP / Replace / Sell' : '✅ Sell'}</button>
         ` : `
           <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">
             Date: ${(s.sold_at || '').slice(0,10)} • Comm: <b>Rs. ${s.commission || 0}</b>
@@ -657,11 +674,7 @@ const TYPE_LABELS = {
 function renderLedger() {
   const dsoFilter = currentUser.role === 'dso' ? String(currentUser.id) : document.getElementById('ledgerDsoFilter').value;
   const typeFilter = document.getElementById('ledgerTypeFilter').value;
-  const filtered = ledger.filter(l => {
-    if (dsoFilter !== 'All' && String(l.dso_id) !== String(dsoFilter)) return false;
-    if (typeFilter !== 'All' && l.entry_type !== typeFilter) return false;
-    return true;
-  }).sort((a, b) => (b.id || 0) - (a.id || 0));
+  const filtered = ledger.filter(l => (dsoFilter === 'All' || String(l.dso_id) === String(dsoFilter)) && (typeFilter === 'All' || l.entry_type === typeFilter)).sort((a, b) => (b.id || 0) - (a.id || 0));
 
   document.getElementById('ledgerListContainer').innerHTML = filtered.slice(0, 150).map(l => {
     const dso = dsos.find(d => String(d.id) === String(l.dso_id));
@@ -695,17 +708,13 @@ function openDsoModal(id) {
   if (id) {
     const d = dsos.find(x => x.id === id);
     document.getElementById('dsoModalTitle').textContent = 'DSO Edit';
-    document.getElementById('dsoName').value = d.name;
-    document.getElementById('dsoPhone').value = d.phone;
-    document.getElementById('dsoUsername').value = d.username;
-    document.getElementById('dsoPassword').value = d.password;
+    document.getElementById('dsoName').value = d.name; document.getElementById('dsoPhone').value = d.phone;
+    document.getElementById('dsoUsername').value = d.username; document.getElementById('dsoPassword').value = d.password;
     document.getElementById('dsoComm').value = d.default_commission;
   } else {
     document.getElementById('dsoModalTitle').textContent = 'نئون DSO اڪائونٽ';
-    document.getElementById('dsoName').value = '';
-    document.getElementById('dsoPhone').value = '';
-    document.getElementById('dsoUsername').value = '';
-    document.getElementById('dsoPassword').value = '123';
+    document.getElementById('dsoName').value = ''; document.getElementById('dsoPhone').value = '';
+    document.getElementById('dsoUsername').value = ''; document.getElementById('dsoPassword').value = '123';
     document.getElementById('dsoComm').value = '50';
   }
   document.getElementById('dsoModal').classList.add('open');
@@ -724,7 +733,7 @@ async function saveDso() {
   if (!obj.name || !obj.username) { showToast('Name & Username required'); return; }
   if (editId) { const i = dsos.findIndex(x => x.id === Number(editId)); if (i !== -1) dsos[i] = obj; }
   else dsos.push(obj);
-  saveLocal(); closeModal('dsoModal'); renderAll(); showToast('DSO Saved!');
+  saveLocal(); closeModal('dsoModal'); renderAll();
   await upsertSupabase('dso_users', [obj]);
 }
 
@@ -740,8 +749,7 @@ async function issueSingleSim() {
   const rec = { id: Date.now(), dso_id, stock_type: 'SIM', sim_number, mz_code, serial_number: '', status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0 };
   sims.unshift(rec); saveLocal(); closeModal('singleSimModal');
   document.getElementById('singleSimNum').value = ''; document.getElementById('singleSimMz').value = '';
-  renderAll(); showToast('SIM Issued!');
-  await upsertSupabase('dso_sim_stock', [rec]);
+  renderAll(); await upsertSupabase('dso_sim_stock', [rec]);
 }
 
 async function issueHlrStock() {
@@ -749,14 +757,10 @@ async function issueHlrStock() {
   const lines = document.getElementById('hlrSerialText').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (!dso_id || !lines.length) { showToast('Select DSO & enter Serials'); return; }
   const now = Date.now();
-  const newRecs = lines.map((sr, i) => ({
-    id: now + i, dso_id, stock_type: 'HLR', sim_number: '', mz_code: '', serial_number: sr,
-    status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0
-  }));
+  const newRecs = lines.map((sr, i) => ({ id: now + i, dso_id, stock_type: 'HLR', sim_number: '', mz_code: '', serial_number: sr, status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0 }));
   sims = [...newRecs, ...sims]; saveLocal(); closeModal('hlrModal');
   document.getElementById('hlrSerialText').value = '';
-  renderAll(); showToast(`${newRecs.length} HLR Serials Issued!`);
-  await upsertSupabase('dso_sim_stock', newRecs);
+  renderAll(); await upsertSupabase('dso_sim_stock', newRecs);
 }
 
 function parseBulkLines() {
@@ -767,22 +771,16 @@ function parseBulkLines() {
     return { sim_number: p[0] || '', mz_code: p[1] || '' };
   }).filter(x => x.sim_number);
 }
-function previewBulkCount() {
-  document.getElementById('bulkPreview').textContent = `${parseBulkLines().length} سمن تيار آهن`;
-}
+function previewBulkCount() { document.getElementById('bulkPreview').textContent = `${parseBulkLines().length} سمن تيار آهن`; }
 async function issueBulkSims() {
   const dso_id = Number(document.getElementById('bulkSimDso').value);
   const parsed = parseBulkLines();
   if (!dso_id || !parsed.length) { showToast('Select DSO & paste SIMs'); return; }
   const now = Date.now();
-  const newRecs = parsed.map((p, i) => ({
-    id: now + i, dso_id, stock_type: 'SIM', sim_number: p.sim_number, mz_code: p.mz_code, serial_number: '',
-    status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0
-  }));
+  const newRecs = parsed.map((p, i) => ({ id: now + i, dso_id, stock_type: 'SIM', sim_number: p.sim_number, mz_code: p.mz_code, serial_number: '', status: 'In Stock', sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0 }));
   sims = [...newRecs, ...sims]; saveLocal(); closeModal('bulkSimModal');
   document.getElementById('bulkSimText').value = ''; previewBulkCount();
-  renderAll(); showToast(`${newRecs.length} SIMs Issued!`);
-  await upsertSupabase('dso_sim_stock', newRecs);
+  renderAll(); await upsertSupabase('dso_sim_stock', newRecs);
 }
 
 function openSellSim(id) {
@@ -799,10 +797,8 @@ function openSellSim(id) {
   toggleSellFields();
   document.getElementById('sellSimModal').classList.add('open');
 }
-
 function toggleSellFields() {
-  const st = document.getElementById('sellSaleType').value;
-  document.getElementById('sellRepFeeGroup').style.display = st === 'Replacement' ? 'block' : 'none';
+  document.getElementById('sellRepFeeGroup').style.display = document.getElementById('sellSaleType').value === 'Replacement' ? 'block' : 'none';
 }
 
 async function confirmSellSim() {
@@ -813,47 +809,29 @@ async function confirmSellSim() {
   const mobile = document.getElementById('sellMobileNum').value.trim();
   const repFee = saleType === 'Replacement' ? (Number(document.getElementById('sellRepFee').value) || 0) : 0;
   const note = document.getElementById('sellSimNote').value.trim();
-
-  if ((saleType === 'MNP' || saleType === 'Replacement' || s.stock_type === 'HLR') && !mobile) {
-    showToast('مهرباني ڪري نمبر لکو!'); return;
-  }
+  if ((saleType === 'MNP' || saleType === 'Replacement' || s.stock_type === 'HLR') && !mobile) { showToast('نمبر لکو!'); return; }
 
   s.sim_number = mobile || s.sim_number;
-  s.status = 'Sold';
-  s.sale_type = saleType;
-  s.sold_at = new Date().toISOString();
-  s.replacement_fee = repFee;
-  // Commission stays 0 until Admin sets it!
+  s.status = 'Sold'; s.sale_type = saleType; s.sold_at = new Date().toISOString(); s.replacement_fee = repFee;
   if (s.commission === undefined) s.commission = 0;
 
   if (repFee > 0) {
-    const repEntry = {
-      id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'replacement_fee',
-      amount: repFee, entry_date: new Date().toISOString().slice(0, 10),
-      note: `Replacement Fee: ${s.sim_number} ${note ? '('+note+')' : ''}`
-    };
+    const repEntry = { id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'replacement_fee', amount: repFee, entry_date: new Date().toISOString().slice(0, 10), note: `Replacement Fee: ${s.sim_number} ${note ? '('+note+')' : ''}` };
     ledger.unshift(repEntry);
     await upsertSupabase('dso_ledger', [repEntry]);
   }
-
   saveLocal(); closeModal('sellSimModal'); renderAll();
-  showToast(saleType === 'Replacement' ? 'Replacement Saved & Fee Deducted!' : `${saleType} Saved! (Admin will set commission)`);
   await upsertSupabase('dso_sim_stock', [s]);
 }
 
 async function markUnsold(id) {
   const s = sims.find(x => x.id === id);
-  if (!s) return;
-  if (!confirm('ڇا توهان هن سم کي واپس Unsold (In Stock) ڪرڻ چاهيو ٿا؟')) return;
-  s.status = 'In Stock';
-  s.sale_type = '';
-  s.sold_at = null;
+  if (!s || !confirm('واپس Unsold (In Stock) ڪرڻ چاهيو ٿا؟')) return;
+  s.status = 'In Stock'; s.sale_type = ''; s.sold_at = null;
   if (s.stock_type === 'HLR') s.sim_number = '';
-  s.commission = 0;
-  s.replacement_fee = 0;
-  // Remove linked commission/replacement ledger entries for this SIM
+  s.commission = 0; s.replacement_fee = 0;
   ledger = ledger.filter(l => l.sim_id !== s.id);
-  saveLocal(); renderAll(); showToast('SIM واپس In Stock ٿي وئي!');
+  saveLocal(); renderAll();
   await upsertSupabase('dso_sim_stock', [s]);
 }
 
@@ -874,17 +852,10 @@ async function saveAdminCommission() {
   if (!s) return;
   const amt = Number(document.getElementById('commAmount').value) || 0;
   s.commission = amt;
-
-  // Replace previous commission entry for this SIM if exists
   ledger = ledger.filter(l => !(l.sim_id === s.id && l.entry_type === 'commission'));
-  const entry = {
-    id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'commission',
-    amount: amt, entry_date: (s.sold_at || new Date().toISOString()).slice(0, 10),
-    note: `Commission (${s.sale_type || 'SIM'}): ${s.sim_number || s.serial_number}`
-  };
+  const entry = { id: Date.now(), dso_id: s.dso_id, sim_id: s.id, entry_type: 'commission', amount: amt, entry_date: (s.sold_at || new Date().toISOString()).slice(0, 10), note: `Commission (${s.sale_type || 'SIM'}): ${s.sim_number || s.serial_number}` };
   if (amt > 0) ledger.unshift(entry);
-
-  saveLocal(); closeModal('commModal'); renderAll(); showToast('Commission Updated!');
+  saveLocal(); closeModal('commModal'); renderAll();
   await upsertSupabase('dso_sim_stock', [s]);
   if (amt > 0) await upsertSupabase('dso_ledger', [entry]);
 }
@@ -895,15 +866,12 @@ function openLedgerModal(id) {
   if (id) {
     const l = ledger.find(x => x.id === id);
     document.getElementById('ledgerModalTitle').textContent = 'ليڊجر Edit';
-    document.getElementById('ledgerDso').value = l.dso_id;
-    document.getElementById('ledgerType').value = l.entry_type;
-    document.getElementById('ledgerAmount').value = l.amount;
-    document.getElementById('ledgerDate').value = l.entry_date;
+    document.getElementById('ledgerDso').value = l.dso_id; document.getElementById('ledgerType').value = l.entry_type;
+    document.getElementById('ledgerAmount').value = l.amount; document.getElementById('ledgerDate').value = l.entry_date;
     document.getElementById('ledgerNote').value = l.note || '';
   } else {
     document.getElementById('ledgerModalTitle').textContent = '+ نئين ليڊجر انٽري';
-    document.getElementById('ledgerAmount').value = '';
-    document.getElementById('ledgerDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('ledgerAmount').value = ''; document.getElementById('ledgerDate').value = new Date().toISOString().slice(0, 10);
     document.getElementById('ledgerNote').value = '';
   }
   document.getElementById('ledgerModal').classList.add('open');
@@ -922,7 +890,7 @@ async function saveLedgerEntry() {
   if (!obj.dso_id || obj.amount <= 0) { showToast('DSO & valid amount required'); return; }
   if (editId) { const i = ledger.findIndex(x => x.id === Number(editId)); if (i !== -1) ledger[i] = obj; }
   else ledger.unshift(obj);
-  saveLocal(); closeModal('ledgerModal'); renderAll(); showToast('Ledger Saved!');
+  saveLocal(); closeModal('ledgerModal'); renderAll();
   await upsertSupabase('dso_ledger', [obj]);
 }
 
@@ -930,31 +898,33 @@ function shareWhatsApp(dsoId) {
   const d = dsos.find(x => x.id === dsoId);
   if (!d) return;
   const st = getDsoStats(d.id);
-  const msg = `*Ufone Franchise Daharki — DSO Report*\n` +
-    `DSO: *${d.name}*\nDate: ${new Date().toISOString().slice(0,10)}\n------------------\n` +
-    `Stock: ${st.inStock}\nSold: ${st.sold} (MNP: ${st.mnpCount}, Rep: ${st.repCount})\n` +
-    `Commission (Admin Set): Rs. ${st.comm.toLocaleString()}\n` +
-    `Load/Cash Given: Rs. ${(st.loadGiven+st.cashGiven).toLocaleString()}\n` +
-    `Expense: Rs. ${st.expense.toLocaleString()}\n` +
-    `Replacement Fee: -Rs. ${st.repFee.toLocaleString()}\n` +
-    `Cash Received: Rs. ${st.received.toLocaleString()}\n------------------\n` +
-    `*Net Balance: Rs. ${st.netBalance.toLocaleString()}*`;
+  const msg = `*Ufone Franchise Daharki — DSO Report*\nDSO: *${d.name}*\nDate: ${new Date().toISOString().slice(0,10)}\n------------------\nStock: ${st.inStock}\nSold: ${st.sold} (MNP: ${st.mnpCount}, Rep: ${st.repCount})\nCommission: Rs. ${st.comm.toLocaleString()}\nLoad/Cash: Rs. ${(st.loadGiven+st.cashGiven).toLocaleString()}\nExpense: Rs. ${st.expense.toLocaleString()}\nRep Fee: -Rs. ${st.repFee.toLocaleString()}\nReceived: Rs. ${st.received.toLocaleString()}\n------------------\n*Net Balance: Rs. ${st.netBalance.toLocaleString()}*`;
   window.open(`https://wa.me/${(d.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
 }
 
 async function upsertSupabase(table, rows) {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine) { setStatusStrip('Offline: Saved locally', ''); return; }
   const { url } = getSb();
   try {
-    await fetch(`${url}/rest/v1/${table}?on_conflict=id`, {
+    const r = await fetch(`${url}/rest/v1/${table}?on_conflict=id`, {
       method: 'POST', headers: { ...sbHeaders(), 'Prefer': 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify(rows)
     });
-  } catch (e) {}
+    if (!r.ok) {
+      const errTxt = await r.text();
+      setStatusStrip(`Supabase Error (${table}): ${errTxt.slice(0, 110)}`, 'err');
+      showToast('Supabase Sync Failed — Check SQL');
+    } else {
+      setStatusStrip('Supabase Live Synced!', 'ok');
+      showToast('Saved & Synced!');
+    }
+  } catch (e) {
+    setStatusStrip('Network error saving to Supabase', 'err');
+  }
 }
 
 async function syncAll(silent) {
-  if (!navigator.onLine) { if (!silent) showToast('No internet'); return; }
+  if (!navigator.onLine) { setStatusStrip('Offline mode', ''); if (!silent) showToast('No internet'); return; }
   const { url } = getSb();
   try {
     const [r1, r2, r3] = await Promise.all([
@@ -962,71 +932,40 @@ async function syncAll(silent) {
       fetch(`${url}/rest/v1/dso_sim_stock?select=*&order=id.desc`, { headers: sbHeaders() }),
       fetch(`${url}/rest/v1/dso_ledger?select=*&order=id.desc`, { headers: sbHeaders() })
     ]);
-    if (r1.ok) { const d = await r1.json(); if (d.length) dsos = d; }
-    if (r2.ok) { const s = await r2.json(); if (s.length) sims = s; }
-    if (r3.ok) { const l = await r3.json(); if (l.length) ledger = l; }
+    if (!r1.ok || !r2.ok || !r3.ok) {
+      const msg = await (r1.ok ? (r2.ok ? r3 : r2) : r1).text();
+      setStatusStrip(`Tables missing/RLS: ${msg.slice(0, 110)}`, 'err');
+      if (!silent) showToast('Run SQL in Supabase first');
+      return;
+    }
+    dsos = await r1.json(); sims = await r2.json(); ledger = await r3.json();
     saveLocal(); renderAll();
-    if (!silent) showToast('✅ Synced with Supabase!');
-  } catch (e) { if (!silent) showToast('Sync error'); }
+    setStatusStrip(`Live Connected (${dsos.length} DSOs, ${sims.length} Stock)`, 'ok');
+    if (!silent) showToast('✅ Synced!');
+  } catch (e) {
+    setStatusStrip('Cannot reach Supabase URL', 'err');
+  }
 }
 
 function saveSbConfig() {
   localStorage.setItem(KEYS.sbUrl, document.getElementById('sbUrlInput').value.trim());
   localStorage.setItem(KEYS.sbKey, document.getElementById('sbKeyInput').value.trim());
-  showToast('Config Saved!'); syncAll(false);
+  syncAll(false);
 }
-
-function copySQL() {
-  const sql = `CREATE TABLE IF NOT EXISTS public.dso_users (
-  id BIGINT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '',
-  username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, default_commission NUMERIC(10,2) DEFAULT 50
-);
-CREATE TABLE IF NOT EXISTS public.dso_sim_stock (
-  id BIGINT PRIMARY KEY, dso_id BIGINT REFERENCES public.dso_users(id) ON DELETE SET NULL,
-  stock_type TEXT DEFAULT 'SIM', sim_number TEXT DEFAULT '', mz_code TEXT DEFAULT '',
-  serial_number TEXT DEFAULT '', status TEXT DEFAULT 'In Stock', sale_type TEXT DEFAULT '',
-  commission NUMERIC(10,2) DEFAULT 0, replacement_fee NUMERIC(10,2) DEFAULT 0,
-  issued_at TIMESTAMPTZ DEFAULT NOW(), sold_at TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS public.dso_ledger (
-  id BIGINT PRIMARY KEY, dso_id BIGINT REFERENCES public.dso_users(id) ON DELETE CASCADE,
-  sim_id BIGINT, entry_type TEXT NOT NULL, amount NUMERIC(12,2) NOT NULL,
-  entry_date TEXT, note TEXT DEFAULT ''
-);
-ALTER TABLE public.dso_users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.dso_sim_stock ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.dso_ledger ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow all dso_users" ON public.dso_users FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all dso_sim_stock" ON public.dso_sim_stock FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all dso_ledger" ON public.dso_ledger FOR ALL USING (true) WITH CHECK (true);`;
-  navigator.clipboard.writeText(sql).then(() => showToast('SQL Copied!'));
-}
-
+function copySQL() { navigator.clipboard.writeText(SQL_SCRIPT).then(() => showToast('SQL Copied!')); }
 function exportStockCSV() {
-  const rows = [['ID','DSO','Type','SIM Number','Serial','MZ Code','Status','Sale Type','Commission','Rep Fee'].join(',')];
-  sims.forEach(s => {
-    const d = dsos.find(x => String(x.id) === String(s.dso_id));
-    rows.push([s.id, d?d.name:'', s.stock_type||'SIM', s.sim_number, s.serial_number||'', s.mz_code||'', s.status, s.sale_type||'', s.commission||0, s.replacement_fee||0]
-      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));
-  });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = 'dso_stock_v2.csv'; a.click();
+  const rows = [['ID','DSO','Type','SIM','Serial','MZ','Status','Sale Type','Comm','Rep Fee'].join(',')];
+  sims.forEach(s => { const d = dsos.find(x => String(x.id) === String(s.dso_id)); rows.push([s.id,d?d.name:'',s.stock_type||'SIM',s.sim_number,s.serial_number||'',s.mz_code||'',s.status,s.sale_type||'',s.commission||0,s.replacement_fee||0].map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')); });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'dso_stock_v3.csv'; a.click();
 }
-
 function exportLedgerCSV() {
   const rows = [['ID','DSO','Type','Amount','Date','Note'].join(',')];
-  ledger.forEach(l => {
-    const d = dsos.find(x => String(x.id) === String(l.dso_id));
-    rows.push([l.id, d?d.name:'', l.entry_type, l.amount, l.entry_date, l.note||'']
-      .map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));
-  });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = 'dso_ledger_v2.csv'; a.click();
+  ledger.forEach(l => { const d = dsos.find(x => String(x.id) === String(l.dso_id)); rows.push([l.id,d?d.name:'',l.entry_type,l.amount,l.entry_date,l.note||''].map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')); });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'dso_ledger_v3.csv'; a.click();
 }
 
 (function init(){
+  document.getElementById('sqlPreview').textContent = SQL_SCRIPT;
   const s = localStorage.getItem(KEYS.session);
   if (s) { try { currentUser = JSON.parse(s); startApp(); } catch(e) {} }
 })();
