@@ -199,6 +199,23 @@
       <div id="dailySummaryList"></div>
     </div>
 
+    <div class="card" id="adminDailySoldNumbersCard" style="display:none;">
+      <div class="card-title">
+        <span>📱 Admin Daily Sold Numbers (روزاني وڪرو ٿيل نمبر)</span>
+        <span class="badge bg-green" id="adminDailySoldCount">0</span>
+      </div>
+      <div class="row-2" style="margin-bottom:8px;">
+        <input type="date" id="adminSoldDateFilter" onchange="renderDashboard()">
+        <select id="adminSoldTypeFilter" onchange="renderDashboard()">
+          <option value="All">All Types</option>
+          <option value="New Sale">New Sale</option>
+          <option value="MNP">MNP</option>
+          <option value="Replacement">Replacement</option>
+        </select>
+      </div>
+      <div id="adminDailySoldNumbersList"></div>
+    </div>
+
     <div class="card">
       <div class="card-title"><span>اڪائونٽس خلاصو (DSO / Stall Boy / Shop)</span></div>
       <div id="dashUserList"></div>
@@ -814,7 +831,9 @@ function startApp() {
   document.getElementById('adminSecCard').style.display = isAdmin ? 'block' : 'none';
 
   document.getElementById('adminEmailInput').value = getAdminEmail();
-  if (!document.getElementById('dailyDateFilter').value) document.getElementById('dailyDateFilter').value = new Date().toISOString().slice(0, 10);
+  const todayStr = new Date().toISOString().slice(0, 10);
+  if (!document.getElementById('dailyDateFilter').value) document.getElementById('dailyDateFilter').value = todayStr;
+  if (!document.getElementById('adminSoldDateFilter').value) document.getElementById('adminSoldDateFilter').value = todayStr;
   const cfg = getSb();
   document.getElementById('sbUrlInput').value = cfg.url;
   document.getElementById('sbKeyInput').value = cfg.key;
@@ -928,6 +947,68 @@ function renderDashboard() {
     const d = users.find(x => String(x.id) === String(s.dso_id));
     return `<div class="tx-row"><div><b>${s.sim_number || s.serial_number}</b><div style="font-size:11px; color:var(--muted);">${d ? d.name : '-'} • ${s.sale_type || 'New Sale'}</div></div><div>${isAdmin ? `<button class="btn btn-primary btn-sm" onclick="openCommModal(${s.id})">💰 Comm</button>` : ''}</div></div>`;
   }).join('') || '<div style="text-align:center; padding:12px; color:var(--muted); font-size:12px;">هن تاريخ تي ڪا به سيل ناهي.</div>';
+
+  const adminCard = document.getElementById('adminDailySoldNumbersCard');
+  if (adminCard) {
+    adminCard.style.display = isAdmin ? 'block' : 'none';
+    if (isAdmin) {
+      const sDate = document.getElementById('adminSoldDateFilter').value;
+      const sType = document.getElementById('adminSoldTypeFilter').value;
+      const soldRows = sims.filter(s => {
+        if (s.status !== 'Sold') return false;
+        if (sType !== 'All' && (s.sale_type || 'New Sale') !== sType) return false;
+        return true;
+      });
+
+      const grouped = {};
+      soldRows.forEach(s => {
+        const dayKey = (s.sold_at || s.issued_at || '').slice(0, 10) || 'Unknown';
+        if (!grouped[dayKey]) grouped[dayKey] = [];
+        grouped[dayKey].push(s);
+      });
+
+      const datesSorted = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+      const selectedDayList = sDate ? (grouped[sDate] || []) : soldRows;
+      document.getElementById('adminDailySoldCount').textContent = `${selectedDayList.length} Sold`;
+
+      const orderedDates = sDate
+        ? [sDate, ...datesSorted.filter(dtKey => dtKey !== sDate)]
+        : datesSorted;
+
+      const htmlGroups = orderedDates.slice(0, 15).map(dtKey => {
+        const items = grouped[dtKey] || [];
+        const isSelected = dtKey === sDate;
+        if (!items.length && !isSelected) return '';
+        const numsHtml = items.length
+          ? items.map(s => {
+              const u = users.find(x => String(x.id) === String(s.dso_id));
+              const numTxt = s.sim_number || s.serial_number || '-';
+              const typeLbl = s.sale_type || 'New Sale';
+              const typeCls = typeLbl === 'MNP' ? 'bg-purple' : (typeLbl === 'Replacement' ? 'bg-amber' : 'bg-green');
+              return `<div class="tx-row" style="margin-bottom:5px;">
+                <div>
+                  <b>${numTxt}</b>
+                  <span class="badge ${typeCls}" style="margin-left:4px;">${typeLbl}</span>
+                  <div style="font-size:11px; color:var(--muted);">${u ? u.name : '-'} • ${s.stock_type || 'SIM'}${s.serial_number ? ' • Serial: ' + s.serial_number : ''}</div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="openCommModal(${s.id})">💰 Comm</button>
+              </div>`;
+            }).join('')
+          : '<div style="font-size:11px; color:var(--muted); padding:4px 0;">هن تاريخ تي ڪو نمبر سيل ناهي.</div>';
+
+        return `<div style="border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}; border-radius:10px; padding:8px; margin-bottom:8px; background:${isSelected ? '#f0fdfa' : '#fff'};">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <b>📅 ${dtKey}</b>
+            <span class="badge bg-teal">${items.length} Numbers</span>
+          </div>
+          ${numsHtml}
+        </div>`;
+      }).join('');
+
+      document.getElementById('adminDailySoldNumbersList').innerHTML =
+        htmlGroups || '<div style="text-align:center; padding:12px; color:var(--muted); font-size:12px;">اڃا ڪو به نمبر سيل ناهي ٿيو.</div>';
+    }
+  }
 }
 
 function setRoleFilter(r, btn) {
@@ -1672,4 +1753,71 @@ async function saveCsrSettlement() {
 
 
 function openQueueInspector() {
-  const box = document.getElementById('queueInspec
+  const box = document.getElementById('queueInspectorBody');
+  if (!syncQueue.length) {
+    box.innerHTML = '<div class="info-banner">Queue خالي آهي (0 pending).</div>';
+  } else {
+    box.innerHTML = syncQueue.map((op, idx) => `
+      <div class="tx-row" style="flex-direction:column; align-items:stretch; gap:4px;">
+        <div style="display:flex; justify-content:space-between;">
+          <b>#${idx + 1} • ${op.table} (${op.action})</b>
+          <span class="badge bg-red">ID: ${op.id}</span>
+        </div>
+        <div style="font-size:11px; color:var(--danger); word-break:break-word;">${op.lastError || 'Waiting for sync...'}</div>
+        <pre class="sql-box" style="max-height:110px;">${escXml(JSON.stringify(op.row || {}, null, 2))}</pre>
+      </div>
+    `).join('');
+  }
+  document.getElementById('queueModal').classList.add('open');
+}
+
+
+function openDataSimModal() {
+  populateUserSelects();
+  document.getElementById('dataSimText').value = '';
+  previewDataSimCount();
+  document.getElementById('dataSimModal').classList.add('open');
+}
+function parseDataSimLines() {
+  const txt = document.getElementById('dataSimText').value.trim();
+  if (!txt) return [];
+  return txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split(/[\t,;\s]+/).filter(Boolean);
+    return { sim_number: p[0] || '', serial_number: p[1] || '', mz_code: p[2] || '' };
+  }).filter(x => x.sim_number || x.serial_number);
+}
+function previewDataSimCount() {
+  const el = document.getElementById('dataSimPreview');
+  if (el) el.textContent = `${parseDataSimLines().length} Data SIMs تيار آهن`;
+}
+async function issueDataSims() {
+  const dso_id = Number(document.getElementById('dataSimUser').value);
+  const parsed = parseDataSimLines();
+  if (!dso_id || !parsed.length) { showToast('Account & Data SIM/Serial required'); return; }
+  const now = Date.now();
+  const recs = parsed.map((p, i) => ({
+    id: now + i,
+    dso_id,
+    stock_type: 'DATA',
+    sim_number: p.sim_number,
+    mz_code: p.mz_code,
+    serial_number: p.serial_number,
+    status: 'In Stock',
+    sale_type: '',
+    issued_at: new Date().toISOString(),
+    commission: 0,
+    replacement_fee: 0
+  }));
+  sims = [...recs, ...sims];
+  saveLocal();
+  closeModal('dataSimModal');
+  document.getElementById('dataSimText').value = '';
+  previewDataSimCount();
+  renderAll();
+  for (const r of recs) await pushOrQueue('dso_sim_stock', r);
+  showToast(`Added ${recs.length} Data SIMs!`);
+}
+
+</script>
+</body>
+</html>
