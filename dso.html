@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Ufone Daharki — DSO, Stall Boy & Shop Portal v5</title>
+<title>Ufone Daharki — DSO, Stall Boy & Shop Portal v6</title>
 <style>
   :root {
     --primary: #0f766e;
@@ -95,6 +95,15 @@
   .sim-item.sold { border-left-color: var(--success); }
   .link-btn { background: none; border: none; color: var(--primary-dark); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 6px 0; }
   pre.sql-box { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+
+  .pool-box { background:#f8fafc; border:1px dashed var(--border); border-radius:10px; padding:8px; max-height:220px; overflow-y:auto; }
+  .pool-row { display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid #e2e8f0; font-size:12px; }
+  .pool-row:last-child { border-bottom:none; }
+  .pool-row input[type=checkbox] { width:auto; }
+  .prog-wrap { background:#e2e8f0; border-radius:99px; height:8px; overflow:hidden; margin:4px 0 6px; }
+  .prog-bar { background:var(--primary); height:100%; transition:width .25s; }
+  .slab-row { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:6px; margin-bottom:6px; align-items:center; }
+
 </style>
 </head>
 <body>
@@ -215,6 +224,7 @@
     <div class="row-flex" style="justify-content:space-between; margin-bottom:8px;">
       <h3 style="margin:0; font-size:15px;">SIM & HLR اسٽاڪ</h3>
       <div class="row-flex" id="stockAdminBtns">
+        <button class="btn btn-info btn-sm" onclick="openAdminPoolModal()">📦 Admin Pool (<span id="poolCountLbl">0</span>)</button>
         <button class="btn btn-primary btn-sm" onclick="openSingleSimModal()">+ SIM</button>
         <button class="btn btn-purple btn-sm" onclick="openHlrModal()">+ HLR</button>
         <button class="btn btn-success btn-sm" onclick="openBulkSimModal()">📋 Bulk</button>
@@ -306,6 +316,65 @@
 </div>
 
 <!-- MODALS -->
+
+<!-- ADMIN AVAILABLE POOL MODAL -->
+<div class="modal-backdrop" id="adminPoolModal">
+  <div class="modal">
+    <div class="modal-header"><h2>📦 Admin Available Stock Pool</h2><button class="close-btn" onclick="closeModal('adminPoolModal')">&times;</button></div>
+    <div class="info-banner">
+      هتي <b>0333 Code</b>، <b>Normal SIM</b> ۽ <b>HLR</b> محفوظ رکو. جنهن وقت DSO، Stall Boy يا Shop کي ڏيڻو هجي، چيڪ باڪس چونڊي Issue ڪريو.
+    </div>
+    <div class="row-2" style="margin-bottom:8px;">
+      <select id="poolTypeFilter" onchange="renderAdminPool()">
+        <option value="All">All Pool Types</option>
+        <option value="0333">0333 Code</option>
+        <option value="SIM">Normal SIM</option>
+        <option value="HLR">HLR Serial</option>
+      </select>
+      <input type="text" id="poolSearch" placeholder="🔍 Search pool..." oninput="renderAdminPool()">
+    </div>
+    <div class="card" style="padding:10px; background:#f8fafc;">
+      <div class="form-group"><label>Add to Admin Pool (هر لائين ۾ هڪ)</label><textarea id="poolAddText" rows="3" placeholder="03331234567 MZ123&#10;يا HLR Serial"></textarea></div>
+      <div class="row-2">
+        <select id="poolAddKind">
+          <option value="0333">0333 Code</option>
+          <option value="SIM">Normal SIM</option>
+          <option value="HLR">HLR Serial</option>
+        </select>
+        <button class="btn btn-info" onclick="addToAdminPool()">+ Save to Pool</button>
+      </div>
+    </div>
+    <div class="row-flex" style="justify-content:space-between; margin-bottom:6px;">
+      <span style="font-size:12px; font-weight:700;" id="poolSelectedLbl">0 selected</span>
+      <div class="row-flex">
+        <button class="btn btn-outline btn-sm" onclick="toggleSelectAllPool(true)">Select All</button>
+        <button class="btn btn-outline btn-sm" onclick="toggleSelectAllPool(false)">Clear</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSelectedPool()">Delete</button>
+      </div>
+    </div>
+    <div class="pool-box" id="poolListBox"></div>
+    <div class="form-group" style="margin-top:10px;"><label>Issue Selected to (DSO / Stall Boy / Shop)</label><select id="poolTargetUser"></select></div>
+    <button class="btn btn-success btn-block" onclick="issueSelectedPoolToUser()">🚀 Issue Selected Stock</button>
+  </div>
+</div>
+
+<!-- TARGET & SLABS MODAL -->
+<div class="modal-backdrop" id="targetModal">
+  <div class="modal">
+    <div class="modal-header"><h2>🎯 Monthly Target & Commission Slabs</h2><button class="close-btn" onclick="closeModal('targetModal')">&times;</button></div>
+    <input type="hidden" id="targetUserId">
+    <div id="targetUserTitle" style="font-weight:800; margin-bottom:8px;"></div>
+    <div class="row-2">
+      <div class="form-group"><label>Monthly Target (مثال: 100)</label><input type="number" id="targetQtyInput" value="100"></div>
+      <div class="form-group"><label>MNP Commission (مثال: 100)</label><input type="number" id="targetMnpInput" value="100"></div>
+    </div>
+    <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Slab Rules (From - To - Comm/SIM)</div>
+    <div id="slabRowsContainer"></div>
+    <button class="btn btn-outline btn-sm btn-block" style="margin-bottom:10px;" onclick="addSlabRow()">+ Add Slab Row</button>
+    <button class="btn btn-primary btn-block" onclick="saveUserTargetSlabs()">💾 Save Target & Slabs</button>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="userModal">
   <div class="modal">
     <div class="modal-header"><h2 id="userModalTitle">+ نئون اڪائونٽ</h2><button class="close-btn" onclick="closeModal('userModal')">&times;</button></div>
@@ -328,6 +397,10 @@
       <div class="form-group"><label>WhatsApp Phone (9233...)</label><input type="tel" id="userPhone" placeholder="92331234567"></div>
     </div>
     <div class="form-group"><label>Default Commission (Admin ريفرنس)</label><input type="number" id="userComm" value="50"></div>
+    <div class="row-2">
+      <div class="form-group"><label>Monthly Target (مھانھ ٽارگيٽ)</label><input type="number" id="userTarget" value="100"></div>
+      <div class="form-group"><label>MNP Commission (Rs.)</label><input type="number" id="userMnpComm" value="100"></div>
+    </div>
     <button class="btn btn-primary btn-block" onclick="saveAccountUser()">💾 محفوظ ڪريو</button>
   </div>
 </div>
@@ -458,11 +531,11 @@ const KEYS = {
   users: 'dso_v5_users', sims: 'dso_v5_sims', ledger: 'dso_v5_ledger',
   queue: 'dso_v5_queue', session: 'dso_v5_session',
   adminPass: 'dso_v5_admin_pass', adminEmail: 'dso_v5_admin_email',
-  otpCode: 'dso_v5_otp_code',
+  otpCode: 'dso_v5_otp_code', pool: 'dso_v6_admin_pool', targets: 'dso_v6_targets',
   sbUrl: 'dso_portal_sb_url', sbKey: 'dso_portal_sb_key'
 };
 
-let users = [], sims = [], ledger = [], syncQueue = [], currentUser = null;
+let users = [], sims = [], ledger = [], syncQueue = [], adminPool = [], userTargets = {}, currentUser = null;
 let simStatusFilter = 'All', roleFilter = 'All';
 
 function showToast(msg) {
@@ -497,12 +570,16 @@ function loadLocal() {
   sims = JSON.parse(localStorage.getItem(KEYS.sims) || '[]');
   ledger = JSON.parse(localStorage.getItem(KEYS.ledger) || '[]');
   syncQueue = JSON.parse(localStorage.getItem(KEYS.queue) || '[]');
+  adminPool = JSON.parse(localStorage.getItem(KEYS.pool) || '[]');
+  userTargets = JSON.parse(localStorage.getItem(KEYS.targets) || '{}');
 }
 function saveLocal() {
   localStorage.setItem(KEYS.users, JSON.stringify(users));
   localStorage.setItem(KEYS.sims, JSON.stringify(sims));
   localStorage.setItem(KEYS.ledger, JSON.stringify(ledger));
   localStorage.setItem(KEYS.queue, JSON.stringify(syncQueue));
+  localStorage.setItem(KEYS.pool, JSON.stringify(adminPool));
+  localStorage.setItem(KEYS.targets, JSON.stringify(userTargets));
 }
 function enqueueOp(op) {
   syncQueue = syncQueue.filter(q => !(q.table === op.table && String(q.id) === String(op.id)));
@@ -523,6 +600,7 @@ async function sendResetOtp() {
   const email = document.getElementById('forgotEmail').value.trim();
   if (!email) { showToast('Enter Admin Email'); return; }
   const { url, key } = getSb();
+  // Try Supabase Auth OTP / recovery first
   try {
     const r = await fetch(`${url}/auth/v1/recover`, {
       method: 'POST',
@@ -535,6 +613,7 @@ async function sendResetOtp() {
       return;
     }
   } catch (e) {}
+  // Local/Fallback OTP verification flow
   const code = String(Math.floor(100000 + Math.random() * 900000));
   localStorage.setItem(KEYS.otpCode, code);
   localStorage.setItem(KEYS.adminEmail, email);
@@ -677,6 +756,7 @@ function getUserStats(userId) {
 
 function renderAll() {
   populateUserSelects();
+  updatePoolBadge();
   renderDashboard();
   renderUsers();
   renderStock();
@@ -752,8 +832,14 @@ function renderUsers() {
           <div style="background:#f8fafc; padding:6px; border-radius:8px;">Load Sent<br><b>Rs. ${st.loadGiven.toLocaleString()}</b></div>
           <div style="background:#fef3c7; padding:6px; border-radius:8px; color:#b45309;">Net Bal<br><b>Rs. ${st.netBalance.toLocaleString()}</b></div>
         </div>
+        <div style="font-size:11px; color:var(--muted); display:flex; justify-content:space-between;">
+          <span>Target: <b>${getUserTargetStats(d.id).soldMonth} / ${getUserTargetStats(d.id).target}</b> (${getUserTargetStats(d.id).pct}%)</span>
+          <span>Est Slab+MNP Comm: <b>Rs. ${getUserTargetStats(d.id).estComm.toLocaleString()}</b></span>
+        </div>
+        <div class="prog-wrap"><div class="prog-bar" style="width:${getUserTargetStats(d.id).pct}%;"></div></div>
         <div class="row-flex">
           ${isAdmin ? `<button class="btn btn-purple btn-sm" onclick="openSendLoadModal(${d.id})">📲 Send Load</button>` : ''}
+          ${isAdmin ? `<button class="btn btn-info btn-sm" onclick="openTargetModal(${d.id})">🎯 Target</button>` : ''}
           <button class="btn btn-success btn-sm" style="flex:1;" onclick="shareWhatsApp(${d.id})">💬 WhatsApp</button>
           ${isAdmin ? `<button class="btn btn-secondary btn-sm" onclick="openUserModal(${d.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteAccountUser(${d.id})">Delete</button>` : ''}
         </div>
@@ -870,6 +956,7 @@ async function deleteAccountUser(id) {
 
 function openSendLoadModal(userId) {
   populateUserSelects();
+  updatePoolBadge();
   if (userId) document.getElementById('loadTargetUser').value = String(userId);
   fillLoadNumber();
   document.getElementById('loadAmountInput').value = '';
@@ -908,6 +995,7 @@ function openEditSimModal(id) {
   const s = sims.find(x => x.id === id);
   if (!s) return;
   populateUserSelects();
+  updatePoolBadge();
   document.getElementById('editSimId').value = s.id;
   document.getElementById('editSimUser').value = s.dso_id || '';
   document.getElementById('editSimNum').value = s.sim_number || '';
@@ -1129,6 +1217,154 @@ function exportExcelXLS(mode){
 function exportStockCSV(){const rows=[['Account','Role','SIM','Serial','MZ','Status','SaleType','Comm'].join(',')];sims.forEach(s=>{const d=users.find(x=>String(x.id)===String(s.dso_id));rows.push([d?d.name:'',d?d.role:'',s.sim_number,s.serial_number||'',s.mz_code||'',s.status,s.sale_type||'',s.commission||0].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','));});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='stock_v5.csv';a.click();}
 window.addEventListener('online',()=>flushQueueAndSync(true));
 (function init(){document.getElementById('sqlPreview').textContent=SQL_SCRIPT;const s=localStorage.getItem(KEYS.session);if(s){try{currentUser=JSON.parse(s);startApp();}catch(e){}}})();
+
+const DEFAULT_SLABS = [
+  { from: 1, to: 15, comm: 0 },
+  { from: 16, to: 30, comm: 50 },
+  { from: 31, to: 999999, comm: 100 }
+];
+let selectedPoolIds = new Set();
+
+function getUserTargetConfig(userId) {
+  const saved = userTargets[String(userId)];
+  const u = users.find(x => String(x.id) === String(userId));
+  return {
+    target: saved?.target ?? (u?.monthly_target ?? 100),
+    mnpComm: saved?.mnpComm ?? (u?.mnp_commission ?? 100),
+    slabs: Array.isArray(saved?.slabs) && saved.slabs.length ? saved.slabs : DEFAULT_SLABS.map(s=>({...s}))
+  };
+}
+
+function calcSlabCommForCount(count, slabs) {
+  if (count <= 0) return 0;
+  let total = 0;
+  for (let i = 1; i <= count; i++) {
+    const rule = slabs.find(r => i >= Number(r.from) && i <= Number(r.to));
+    total += rule ? Number(rule.comm || 0) : 0;
+  }
+  return total;
+}
+
+function getUserTargetStats(userId) {
+  const cfg = getUserTargetConfig(userId);
+  const ym = new Date().toISOString().slice(0, 7);
+  const soldMonth = sims.filter(s => String(s.dso_id) === String(userId) && s.status === 'Sold' && (s.sold_at || '').slice(0, 7) === ym);
+  const mnpCount = soldMonth.filter(s => s.sale_type === 'MNP').length;
+  const nonMnpCount = soldMonth.length - mnpCount;
+  const slabComm = calcSlabCommForCount(nonMnpCount, cfg.slabs);
+  const mnpTotal = mnpCount * Number(cfg.mnpComm || 0);
+  const pct = cfg.target > 0 ? Math.min(100, Math.round((soldMonth.length / cfg.target) * 100)) : 0;
+  return { target: cfg.target, soldMonth: soldMonth.length, mnpCount, nonMnpCount, slabComm, mnpTotal, estComm: slabComm + mnpTotal, pct };
+}
+
+function updatePoolBadge() {
+  const el = document.getElementById('poolCountLbl');
+  if (el) el.textContent = adminPool.length;
+}
+
+function openAdminPoolModal() {
+  populateUserSelects();
+  updatePoolBadge();
+  const sel = document.getElementById('poolTargetUser');
+  sel.innerHTML = users.map(d => `<option value="${d.id}">${d.name} (${(d.role||'dso').toUpperCase()} • ${d.username})</option>`).join('');
+  selectedPoolIds.clear();
+  renderAdminPool();
+  document.getElementById('adminPoolModal').classList.add('open');
+}
+
+function addToAdminPool() {
+  const kind = document.getElementById('poolAddKind').value;
+  const lines = document.getElementById('poolAddText').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if (!lines.length) { showToast('Enter items'); return; }
+  const now = Date.now();
+  const added = lines.map((line, i) => {
+    const parts = line.split(/[\t,;\s]+/).filter(Boolean);
+    return { id: now + i, kind, value: parts[0] || '', mz: kind === 'HLR' ? '' : (parts[1] || ''), added_at: new Date().toISOString() };
+  });
+  adminPool = [...added, ...adminPool];
+  saveLocal(); document.getElementById('poolAddText').value = '';
+  updatePoolBadge(); renderAdminPool(); showToast(`Added ${added.length} to Admin Pool`);
+}
+
+function renderAdminPool() {
+  updatePoolBadge();
+  const kindF = document.getElementById('poolTypeFilter').value;
+  const q = (document.getElementById('poolSearch').value || '').toLowerCase().trim();
+  const list = adminPool.filter(p => (kindF === 'All' || p.kind === kindF) && (!q || `${p.value} ${p.mz}`.toLowerCase().includes(q)));
+  document.getElementById('poolSelectedLbl').textContent = `${selectedPoolIds.size} selected`;
+  document.getElementById('poolListBox').innerHTML = list.map(p => `
+    <div class="pool-row">
+      <input type="checkbox" ${selectedPoolIds.has(p.id) ? 'checked' : ''} onchange="togglePoolItem(${p.id}, this.checked)">
+      <span class="badge ${p.kind==='HLR'?'bg-purple':(p.kind==='0333'?'bg-teal':'bg-blue')}">${p.kind}</span>
+      <span style="flex:1; font-weight:700;">${p.value} ${p.mz ? '<span style="color:var(--muted);font-weight:400;">MZ:'+p.mz+'</span>' : ''}</span>
+    </div>
+  `).join('') || '<div style="text-align:center;color:var(--muted);padding:12px;">Pool خالي آهي</div>';
+}
+
+function togglePoolItem(id, checked) {
+  if (checked) selectedPoolIds.add(id); else selectedPoolIds.delete(id);
+  document.getElementById('poolSelectedLbl').textContent = `${selectedPoolIds.size} selected`;
+}
+function toggleSelectAllPool(selectAll) { selectedPoolIds.clear(); if (selectAll) adminPool.forEach(p => selectedPoolIds.add(p.id)); renderAdminPool(); }
+function deleteSelectedPool() { if (!selectedPoolIds.size) return; adminPool = adminPool.filter(p => !selectedPoolIds.has(p.id)); selectedPoolIds.clear(); saveLocal(); renderAdminPool(); showToast('Deleted from Pool'); }
+
+async function issueSelectedPoolToUser() {
+  const userId = Number(document.getElementById('poolTargetUser').value);
+  if (!userId || !selectedPoolIds.size) { showToast('Select account & items'); return; }
+  const toIssue = adminPool.filter(p => selectedPoolIds.has(p.id));
+  const now = Date.now();
+  const recs = toIssue.map((p, i) => ({
+    id: now + i, dso_id: userId, stock_type: p.kind === 'HLR' ? 'HLR' : 'SIM',
+    sim_number: p.kind === 'HLR' ? '' : p.value, mz_code: p.mz || '',
+    serial_number: p.kind === 'HLR' ? p.value : '', status: 'In Stock',
+    sale_type: '', issued_at: new Date().toISOString(), commission: 0, replacement_fee: 0
+  }));
+  sims = [...recs, ...sims];
+  adminPool = adminPool.filter(p => !selectedPoolIds.has(p.id));
+  selectedPoolIds.clear();
+  saveLocal(); closeModal('adminPoolModal'); renderAll();
+  for (const r of recs) await pushOrQueue('dso_sim_stock', r);
+  showToast(`Issued ${recs.length} items!`);
+}
+
+function openTargetModal(userId) {
+  const u = users.find(x => x.id === userId); if (!u) return;
+  const cfg = getUserTargetConfig(userId);
+  document.getElementById('targetUserId').value = userId;
+  document.getElementById('targetUserTitle').textContent = `${u.name} (${(u.role||'dso').toUpperCase()} • ${u.username})`;
+  document.getElementById('targetQtyInput').value = cfg.target;
+  document.getElementById('targetMnpInput').value = cfg.mnpComm;
+  const box = document.getElementById('slabRowsContainer');
+  box.innerHTML = '';
+  cfg.slabs.forEach(s => addSlabRow(s.from, s.to, s.comm));
+  document.getElementById('targetModal').classList.add('open');
+}
+
+function addSlabRow(fromVal='', toVal='', commVal='') {
+  const box = document.getElementById('slabRowsContainer');
+  const div = document.createElement('div');
+  div.className = 'slab-row';
+  div.innerHTML = `<input type="number" class="slab-from" placeholder="From" value="${fromVal}"><input type="number" class="slab-to" placeholder="To" value="${toVal}"><input type="number" class="slab-comm" placeholder="Comm" value="${commVal}"><button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">×</button>`;
+  box.appendChild(div);
+}
+
+async function saveUserTargetSlabs() {
+  const userId = Number(document.getElementById('targetUserId').value);
+  const target = Number(document.getElementById('targetQtyInput').value) || 0;
+  const mnpComm = Number(document.getElementById('targetMnpInput').value) || 0;
+  const slabs = [...document.querySelectorAll('#slabRowsContainer .slab-row')].map(row => ({
+    from: Number(row.querySelector('.slab-from').value) || 0,
+    to: Number(row.querySelector('.slab-to').value) || 0,
+    comm: Number(row.querySelector('.slab-comm').value) || 0
+  })).filter(r => r.from > 0 && r.to >= r.from);
+  userTargets[String(userId)] = { target, mnpComm, slabs: slabs.length ? slabs : DEFAULT_SLABS };
+  const u = users.find(x => x.id === userId);
+  if (u) { u.monthly_target = target; u.mnp_commission = mnpComm; }
+  saveLocal(); closeModal('targetModal'); renderAll();
+  if (u) await pushOrQueue('dso_users', u);
+  showToast('Target & Slabs saved!');
+}
+
 </script>
 </body>
 </html>
